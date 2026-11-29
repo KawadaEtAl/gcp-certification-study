@@ -8,7 +8,12 @@ export type LessonId =
   | 'w02-p1'
   | 'w02-p2'
   | 'w02-p3'
-  | 'w02-p4';
+  | 'w02-p4'
+  | 'w03-p0'
+  | 'w03-p1'
+  | 'w03-p2'
+  | 'w03-p3'
+  | 'w03-p4';
 
 export type InspectorTabId = 'quiz' | 'step' | 'deepdive' | 'lab';
 
@@ -19,6 +24,7 @@ export type GlossaryCategoryId =
   | 'w01-p3'
   | 'w01-p4'
   | 'w02'
+  | 'w03'
   | 'overview';
 
 export interface GlossaryTerm {
@@ -138,6 +144,12 @@ export interface LabGuideData {
   hierarchyLevels: LabHiddenActorItem[];
 }
 
+export interface LessonBoundaryQa {
+  question: string;
+  answer: string;
+  takeaway?: string;
+}
+
 export interface LessonData {
   id: LessonId;
   week: number;
@@ -152,7 +164,11 @@ export interface LessonData {
     | '実行モデル'
     | 'リリース'
     | 'スケール'
-    | 'レジストリ';
+    | 'レジストリ'
+    | '版管理・保管'
+    | '状態・参照'
+    | '非同期・冪等性'
+    | '定期起動';
   shortTitle: string;
   title: string;
   tagline: string;
@@ -161,7 +177,9 @@ export interface LessonData {
   estimatedMinutes: number;
   examQuiz: QuizQuestion;
   thinkingChart: { label: string; detail: string }[];
+  decisionPrinciple?: string;
   deepDiveParagraphs: { heading: string; body: string; callout?: string }[];
+  boundaryQa?: LessonBoundaryQa[];
   miniQuiz: MiniQuiz;
   flipCondition: string;
   docLinks: DocLink[];

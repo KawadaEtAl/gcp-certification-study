@@ -8,7 +8,7 @@ const WEEK02_CORE_LAB_GUIDE: LabGuideData = {
     {
       id: 'pred-1',
       question:
-        '予測 1：`--no-traffic --tag v2` で新リビジョンをデプロイした直後、通常の本番 URL へアクセスすると v1 と v2 のどちらが応答するか？またタグ付き URL（`https://v2---...`）へ認証なしで呼ぶとどうなるか？',
+        '予測 1：`--no-traffic --tag ver2`（タグは 3 文字以上必須）で新リビジョンをデプロイした直後、通常の本番 URL へアクセスすると v1 と v2 のどちらが応答するか？またタグ付き URL（`https://ver2---...`）へ認証なしで呼ぶとどうなるか？',
       placeholder:
         '例：本番 URL は v1 が 100% 応答するはず。タグ URL も非公開サービスの入口 IAM が効くので、ID トークンなしなら 403 で止まるはず…',
     },
@@ -54,16 +54,16 @@ const WEEK02_CORE_LAB_GUIDE: LabGuideData = {
   --no-allow-unauthenticated \\
   --set-env-vars="APP_VERSION=v2" \\
   --no-traffic \\
-  --tag=v2`,
-      observe: '出力されたタグ URL（`https://v2---...`）へ ID トークン付きで呼ぶと `v2` が返り、通常 URL では依然 `v1` が返ることを確認。',
+  --tag=ver2`,
+      observe: '出力されたタグ URL（`https://ver2---...`）へ ID トークン付きで呼ぶと `v2` が返り、通常 URL では依然 `v1` が返ることを確認（リビジョンタグは 3 文字以上が必要）。',
     },
     {
-      title: '3. カナリア配信（v2=10%, v1=90%）→ 想定障害でロールバック',
+      title: '3. カナリア配信（ver2=10%, v1=90%）→ 想定障害でロールバック',
       purpose: '再ビルドなしでトラフィック比率を段階切替し、v1 へ 100% 戻す操作と反映までの経過を実測する。',
       command: `# カナリア 10% へ切替
 gcloud run services update-traffic week01-manual-api \\
   --region=asia-northeast1 \\
-  --to-tags=v2=10
+  --to-tags=ver2=10
 
 # ロールバック（直前の安定リビジョンへ 100% 戻す）
 gcloud run services update-traffic week01-manual-api \\
@@ -473,7 +473,10 @@ export const WEEK02_LESSONS: LessonData[] = [
         title: 'Cloud Run「リビジョン」タブ＆トラフィック管理',
         menuPath: 'Cloud Run › サービス詳細 › リビジョン',
         consoleUrl: 'https://console.cloud.google.com/run?hl=ja',
+        imagePath: './screenshots/week02/w02-p2-cloud-run-revisions.png',
         expectedFile: 'app/public/screenshots/week02/w02-p2-cloud-run-revisions.png',
+        width: 650,
+        height: 438,
         caption: '不変リビジョン一覧、各版の Ready 状態、トラフィック配分（%）、およびリビジョンタグ URL を一覧確認・変更する重要画面です。',
         lookFor: [
           {
@@ -648,7 +651,8 @@ export const WEEK02_LESSONS: LessonData[] = [
       challenge:
         'さらに共有ビルドプロジェクトの Artifact Registry から本番プロジェクトの Cloud Run へデプロイしようとした瞬間、「イメージを pull できない（403 Permission Denied）」で完全に停止した。慌ててアプリの「実行時 SA（`sa-reader`）」へ `roles/artifactregistry.reader` を付けたのにエラーは消えず――裏側で倉庫からイメージを運んでいる「本当の主体（Cloud Run サービスエージェント）」を見落としていたのだ。',
       nextBridge: {
-        nextLabel: '第2週ストーリー完了 → 次は第3週（Storage 版管理・Firestore・Cloud Tasks）へ',
+        nextLessonId: 'w03-p0',
+        nextLabel: '第3週全体マップ（Cloud Storage・Firestore・Tasks・Scheduler）へ',
         teaser:
           'コンテナを安全に保管・段階リリース・伸縮・切り戻しできる土台が完全に整いました！第3週では、マニュアル本体や回答履歴をどう守るか――Cloud Storage の版管理、Firestore のデータ設計、そして Cloud Tasks による非同期再試行と冪等性へ進みます。',
       },
@@ -746,7 +750,10 @@ export const WEEK02_LESSONS: LessonData[] = [
         title: 'Artifact Registry「リポジトリ」とイメージのダイジェスト一覧',
         menuPath: 'Artifact Registry › リポジトリ',
         consoleUrl: 'https://console.cloud.google.com/artifacts?hl=ja',
+        imagePath: './screenshots/week02/w02-p4-artifact-registry.png',
         expectedFile: 'app/public/screenshots/week02/w02-p4-artifact-registry.png',
+        width: 650,
+        height: 438,
         caption: 'リージョン配置・タグと不変ダイジェスト（`sha256:...`）・リポジトリ単位の IAM 権限・脆弱性スキャン結果を確認する重要画面です。',
         lookFor: [
           {

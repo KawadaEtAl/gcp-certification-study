@@ -2,43 +2,53 @@
 
 ## Last Session
 
-- 日付：2026-11-28
+- 日付：2026-11-29
 - 実績：
-  - 第1週（IAMとCloud Run）の読解・作図・ハンズオン観測・口頭説明を完了した。
-  - 第1週の振り返り（PC・スマホ学習でのつまずき・理解特性）をもとに、第2週以降の教材設計基準を [app/DESIGN_SYSTEM.md](app/DESIGN_SYSTEM.md) と [labs/README.md](labs/README.md) へ確定・反映した（Web アプリ正本・週次ノート廃止・Part 0 全体マップ導入・静的骨格図ベース＋インタラクティブ厳選・基礎説明＋柔軟性プロビソ・重要画面のみスクショ・4 ステップ定着ループ標準化・Anki は第2〜3週完了後に再評価）。
+  - 第2週（Cloud Run のサービス／ジョブ、リビジョン、スケール、Artifact Registry）のアプリ学習・事前予測・手書き作図添削・個人サンドボックス実測を完了した。
+  - Week 2 未撮影の GCP Console スクショ 2 枚（[w02-p2-cloud-run-revisions.png](app/public/screenshots/week02/w02-p2-cloud-run-revisions.png)・[w02-p4-artifact-registry.png](app/public/screenshots/week02/w02-p4-artifact-registry.png)）を DOM マスク済みビューポートで保存し、[app/src/data/week02.ts](app/src/data/week02.ts) へ組み込んで本番ビルドを通した（実機確認を踏まえ `--tag=v2` → `--tag=ver2` へ教材コマンドも修正）。
+  - **第2週振り返り＆第3週以降の制作基準アップデート**：Study Light 移行による読みやすさ向上を確認したうえで、Week 1・Week 2 実測＆疑問ログから見えた認知特性（時間軸フェーズの切り分け／横の箱境界と縦の入れ子／既定値・上限・厳密な発動条件／一段下の基礎語と似た 2 語の対比／よくある疑問・境界ケースの先回り Q&A）を [app/DESIGN_SYSTEM.md](app/DESIGN_SYSTEM.md) に「認知特性ベースの 7 ルール」として正式反映（長文 OK を解禁し、旧 3 ペイン記述も Study Light 基準へ整理）。
+  - **第3週教材の作成・レビュー・デプロイ準備**：改訂 7 ルールに沿って第3週（Cloud Storage の版管理・Firestore・Cloud Tasks・Cloud Scheduler）の Web アプリ教材（Part 0〜4・図解・用語集 16 語・ラボ）と Anki カード 16 枚（[anki/cards/week03.json](anki/cards/week03.json)）を作成し、日本語表現・UI・ビルド・画面検証まで完了した。
+  - **未実施**：第2週 Step 4（メモなし音声説明）は今回未実施。
 - 学習・演習の実測：
-  - **事前予測（3問）**：Invoker外しは入口で止まりGCS readなし／実行時ID利用不可はデプロイ失敗／Object Viewerのみは読み取りOK・書き込みNG → 3問とも実測と一致。
-  - **作図で修正した点**：呼び出し元IDと実行時SAが混同していた点・`actAs`がデプロイ時（設定時）の権限である点・権限拒否が400ではなく403である点を整理。
-  - **個人サンドボックスでの実測**：
-    - バケットに Uniform bucket-level access が有効で、ファイル単体ACLではなくバケット単位のIAMで専用SAに `roles/storage.objectViewer` のみ付与（継承なし・プロジェクト権限なし）。
-    - 非公開 Cloud Run（`--no-allow-unauthenticated`）へ専用SAを割り当ててデプロイ。
-    - 認証なし `GET /read` → 入口（Google Frontend / IAM層）で `403 Forbidden`（`text/html`、`x-cloud-trace-context` なし＝アプリ未到達）。
-    - IDトークン付き `GET /read` → `200 OK`（`application/json`、JSON鍵なしでADC経由で読み取り成功）。
-    - IDトークン付き `POST /write` → `403 Forbidden`（`application/json`、呼び出し元はオーナーでも実行時SAに `storage.objects.create` が無いため拒否）。
-  - **メモなし説明**：ADC＋メタデータサーバーによる短命トークン取得（JSON鍵不要）、予算アラートはラグがあり停止機能ではないためクォータやインスタンス上限等のガードレールが必要であることを自分の言葉で説明した。
-  - **後片付け状況**：個人サンドボックスの検証リソース（極小コスト）は継続演習用に残置。別環境で作ったテストバケットは削除済み。
+  - **事前予測（5 問）**：Q1（0% デプロイ＆タグ URL の入口 403）・Q2（再ビルドなしロールバック＆処理中リクエスト完走）・Q3（不変 `@sha256:` ダイジェスト参照）は予想と実測が一致。Q4（`--max-instances` / `--concurrency` 変更で既存上書きではなく新リビジョンが 1 つ生成される点）と Q5（`$PORT` 未待ち受けの失敗はビルドではなく `Creating Revision` の Startup Probe 段階である点）を整理・実測で定着させた。
+  - **作図で修正した点**：Builder SA と Service Agent（pull 主体）の分離は初回から描けていた。追加で「起動トリガー（Client / Cloud Scheduler の `roles/run.invoker`）」と「実行時 SA（Service / Job それぞれのデータ権限）」の分離、入口認証（Invoker 関門）、リビジョン（版）の中にインスタンス（稼働台数 0〜`max-instances`）が伸縮する入れ子構造、Job の並列タスク（Execution → Task → `exit 0`）を整理。
+  - **個人サンドボックスでの実測（既存 `week01-manual-api` を継続）**：
+    - 安定版 `v1`（200 OK）をデプロイ後、不具合版 `v2`（意図的 500）を `--no-traffic --tag=ver2` で 0% デプロイ。
+    - 本番 URL（認証あり）→ `v1`（`200`）／タグ URL（認証なし）→ `403`（HTML・入口 IAM 停止）／タグ URL（認証あり）→ `v2`（`500`・Startup Probe 通過でも業務 500 になり得ることを確認）。
+    - カナリア配信（`v1=90% / ver2=10%`）：再ビルドなし（`Routing traffic` のみ）約 3.8 秒で切替。30 回アクセスで `v1 (200)` 25 件・`v2 (500)` 5 件を観測。
+    - ロールバック（`v1=100%`）：再ビルドなし約 4.0 秒で切替。直後の 20 回アクセスすべて `v1 (200)` に即時復旧。
+    - Artifact Registry 確認：3 回のビルドで 3 つの固有 `sha256` ダイジェストが生成され、`latest` タグは最新 1 件のみへ貼り替わっていた一方、Cloud Run の各リビジョンは固有の `@sha256:...` で固定参照していることを突き合わせ確認。
+    - 設定階層の実測：`--max-instances=2 --concurrency=40 --no-traffic` 更新でコンテナ再ビルドなしのまま同ダイジェストを参照する新リビジョン（`concurrency=40`）が 1 つ生成されることを観測。
+  - **気づき**：`gcloud <サービス> <リソース> <操作>`（例：`gcloud run services update`）と IAM 権限（`service.resource.verb`）が同じリソース階層構造になっている点を掴んだ。
+  - **後片付け状況**：`v1` が 100%・`min-instances=0`（スケール・トゥ・ゼロでアイドル課金なし）の状態で、第3週以降の継続演習用に残置。
 - 詰まった点：
-  - `gcloud run deploy --source .` 実行時、開発者（オーナー）ではなく裏側の **Cloud Build ビルド用デフォルトSA** に権限が不足してビルド失敗 → `roles/run.builder` と `roles/serviceusage.serviceUsageConsumer` を付与して解決（開発者・ビルド用SA・実行時SAの3つが別々に評価されることを実測）。
-  - 実行時SAは「実行時」専用であり、デプロイ主体／ビルド主体とは別であることを再確認。
+  - `--tag=v2` を指定したところ、`Validating configuration` 段階で `must be at least 3 characters long` エラーになった → Cloud Run のリビジョンタグは 3 文字以上（`--tag=ver2` 等）が必須であることを実測し、教材も修正した。
 
 ## Current State
 
 - 対象：PCA。受験日は未定。
-- 現在地：第1週完了 → 次は第2週（Cloud Runのサービス／ジョブ、リビジョン、スケール、Artifact Registry）。
+- 現在地：第2週の学習・作図・実測・スクショ反映まで完了（メモなし音声説明のみ残）。第3週（Cloud Storage の版、Firestore、Cloud Tasks、Cloud Scheduler）の Web アプリ教材＆Anki カード作成・レビュー完了。次は第3週の学習とハンズオン。
 - 週あたりの学習時間：4〜6時間を仮置き。
 - 既知の重点：実行とデプロイの権限区分、ネットワーク、障害時の判断。
 - [完了条件](CHECKLIST.md)
 
 ## Next Session Should
 
-1. **第2週着手前の土台補強（Week 0）**：`app/` の Week 0（および必要に応じて [notes/glossary.md](notes/glossary.md) 先頭）に、**「GCP 全体地図（骨格図 2 枚：リソースの木構造 vs 木の外のプリンシパル＋物理配置の別軸／フォルダ＆組織ポリシー実例）＋ IAM の 3 原則」** を追記して土台を固定する。
-2. **第2週教材の作成（新設計基準）**：[ロードマップ](ROADMAP.md)の第2週（Cloud Run のサービス／ジョブ、リビジョン、スケール、Artifact Registry）と [local/knowledge-agent-reading-map.md](local/knowledge-agent-reading-map.md) の第2週箇所を踏まえ、[app/DESIGN_SYSTEM.md](app/DESIGN_SYSTEM.md) の新基準で Web アプリ（Part 0＋Part 1〜4＋重要画面スクショ）と Anki カードを作成する。
-3. **第2週ハンズオン（4 ステップ定着ループ）**：個人サンドボックスの既存 `week01-manual-api` を発展させ、事前予測 → 手書き作図添削 → 2 リビジョン分割・トラフィック切替・旧版切り戻し実測 → メモなし音声説明を実施する。
-4. **（マイルストーン）第2〜3週完了時**：Anki（`anki/`）の継続・運用方法を再検討する。
+1. **第2週の軽い締め（任意・5 分）**：未実施の Step 4（メモなし音声説明：サービス vs ジョブ／起動・認証・トラフィックの分離／コールドスタートとダイジェスト固定）を口頭で確認する。
+2. **第3週のアプリ学習と事前予測・手書き作図**：公開済みの第3週 Web アプリ（`#w03-p0`〜`#w03-p4`）を読み進め、事前予測と横の箱境界・縦の入れ子の手書き作図を行う。
+3. **第3週ハンズオン（4 ステップ定着ループ）**：個人サンドボックスでダミー文書のバージョンと Firestore 参照先を分け、Cloud Tasks の再試行・二重処理（冪等性）を実測する。
+4. **（マイルストーン）第3週完了時**：Anki（`anki/`）の継続・運用方法を再評価する。
+
+## Past Sessions
+
+### 2026-11-28（第1週：IAM と Cloud Run 完了）
+- 読解・作図・ハンズオン観測・口頭説明を完了し、第2週以降の教材設計基準を [app/DESIGN_SYSTEM.md](app/DESIGN_SYSTEM.md) と [labs/README.md](labs/README.md) へ確定。
+- 事前予測 3 問すべて実測と一致。認証なし `GET /read` → 入口 403（HTML）、ID トークン付き `GET /read` → 200（ADC 短命トークン）、`POST /write` → 403（`storage.objects.create` 不足）。
+- 詰まった点：`gcloud run deploy --source .` 時に裏側の Cloud Build ビルド用デフォルト SA に権限不足 → `roles/run.builder` と `roles/serviceusage.serviceUsageConsumer` を付与して解決。
 
 ## Context the Next Session Needs
 
-- [ロードマップ](ROADMAP.md)の第1週。
+- [ロードマップ](ROADMAP.md)の第3週。
 - 公式教材リンクは[トップページ](README.md)。
 - 用語を知っていること、説明できること、実際に観測したことを区別する。
 - 次回以降は日付、学習時間、やったこと、観測結果、疑問、次回の一手を追記する。

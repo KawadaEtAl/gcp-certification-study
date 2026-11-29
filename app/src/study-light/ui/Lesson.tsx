@@ -222,6 +222,12 @@ export function Explanation({ lesson: l }: { lesson: LessonData }) {
           ))}
         </ol>
       </section>
+      {l.decisionPrinciple && (
+        <section className="decision-principle">
+          <h2>迷ったときの 1 行判断原則</h2>
+          <CopyText text={l.decisionPrinciple} />
+        </section>
+      )}
       {l.deepDiveParagraphs.map((x) => (
         <section key={x.heading}>
           <h2>
@@ -235,6 +241,17 @@ export function Explanation({ lesson: l }: { lesson: LessonData }) {
           )}
         </section>
       ))}
+      {!!l.boundaryQa?.length && (
+        <section>
+          <h2>よくある疑問・境界ケース・間違いやすいポイント</h2>
+          {l.boundaryQa.map((item) => (
+            <Disclosure key={item.question} title={'Q. ' + item.question}>
+              <CopyText text={item.answer} />
+              {item.takeaway && <CopyText text={'ポイント：' + item.takeaway} />}
+            </Disclosure>
+          ))}
+        </section>
+      )}
       <Disclosure title="条件が変わると答えが反転するポイント" defaultOpen>
         <CopyText text={l.flipCondition} />
       </Disclosure>

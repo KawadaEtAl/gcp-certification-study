@@ -24,7 +24,11 @@ async (page) => {
   await page.reload();
   await go('w01-p1/0');
   const sizes = [320, 375, 390, 720, 721, 1031, 1280, 1440];
-  const units = ['w01-p1', 'w01-p2', 'w01-p3', 'w01-p4', 'w02-p0', 'w02-p1', 'w02-p2', 'w02-p3', 'w02-p4'];
+  const units = [
+    'w01-p1', 'w01-p2', 'w01-p3', 'w01-p4',
+    'w02-p0', 'w02-p1', 'w02-p2', 'w02-p3', 'w02-p4',
+    'w03-p0', 'w03-p1', 'w03-p2', 'w03-p3', 'w03-p4',
+  ];
   for (const id of units) {
     for (const tab of [0, 1, 2, 3]) {
       await go(id + '/' + tab);
@@ -35,7 +39,7 @@ async (page) => {
           const areas = [
             document.documentElement,
             ...document.querySelectorAll(
-              '.permission-map,.flow-node,.flow-edge,.focus-note,.branch-row,.run-units,.board,.axis,dd,.art-head,.figure,.options,.reading,header,.top,aside,button',
+              '.permission-map,.flow-node,.flow-edge,.focus-note,.branch-row,.run-units,.board,.axis,dd,.art-head,.figure,.options,.reading,.week3-scope,.week3-relations,header,.top,aside,button',
             ),
           ];
           return areas
@@ -166,7 +170,8 @@ async (page) => {
   expect((await page.getByLabel('再生位置').inputValue()) === '16', 'saved step');
   await shot('sequence');
   await go('w01-p1/2');
-  await page.getByText('設定画面を見る').click();
+  const consoleScreens = page.getByText('設定画面を見る');
+  if (await consoleScreens.locator('..').getAttribute('open') === null) await consoleScreens.click();
   await el('.console-shot-trigger').first().click();
   await el('.console-lightbox-img').evaluate((img) => img.decode());
   await page.keyboard.press('Escape');
@@ -192,11 +197,76 @@ async (page) => {
   expect((await el('.run-units span').count()) === 4, 'both revisions and both tasks');
   expect((await el('.run-map ~ .term-list [data-term]').count()) === 8, 'eight prerequisite terms');
   await go('w02-p2/0');
-  await btn('50%').click();
-  await btn('旧版に戻す').click();
-  expect((await page.getByLabel('新版への配分').inputValue()) === '0', 'rollback');
+  await btn('50% 拡大').click();
+  expect((await page.getByLabel('新版への配分').inputValue()) === '50', 'expanded traffic');
+  await btn('新版 50% から切り戻しを追う').click();
+  await page.getByLabel('再生位置').press('End');
+  expect((await el('.route-state').innerText()).includes('旧版のみ'), 'rollback');
   await go('w02-p2/3');
   expect((await el('textarea').count()) === 3, 'three predictions');
+
+  const week3 = units.filter((id) => id.startsWith('w03'));
+  await page.getByLabel('週を選ぶ').selectOption('3');
+  await el('.week3-scope-map').waitFor();
+  expect((await el('.week3-scope').count()) === 4, 'Week 3 architecture roles');
+  expect((await el('.week3-hierarchies section').count()) === 4, 'Week 3 resource hierarchies');
+  expect((await el('.week3-diagram .term-list [data-term]').count()) === 8, 'Week 3 prerequisites');
+  await el('.week3-diagram [data-term=object-versioning]').click();
+  expect((await el('dialog[open]').innerText()).includes('metageneration'), 'Week 3 term definition');
+  await page.keyboard.press('Escape');
+
+  const diagrams = [
+    ['w03-p1', [
+      ['直接上書き（版管理 OFF）', '新本文＋旧索引で不整合'],
+      ['Object Versioning ON＋ライフサイクル', '#1001（noncurrent）'],
+      ['不変スナップショット＋ポインタ切替（推奨）', '参照先を r02 から r03 へ更新'],
+    ]],
+    ['w03-p2', [
+      ['② 順番逆転（ポインタ先行更新）', '404 またはチェックサム不一致'],
+      ['③ ロード失敗時の安全退避', 'ロード済みの r02'],
+    ]],
+    ['w03-p3', [
+      ['① 対策なし（単純実行）', '確認せず送信して二重通知'],
+      ['② タスク名固定のみ（誤解しやすい例）', 'もう一度送って二重通知'],
+      ['③ 決定的タスク名＋リース・意図・証跡（推奨）', '証跡または外部履歴で送信済みを確認して 200'],
+    ]],
+    ['w03-p4', [
+      ['① 非公開 Cloud Run サービス', 'OIDC トークン'],
+      ['② Cloud Run ジョブ起動 API', 'OAuth アクセストークン'],
+      ['③ 定時トリガー → Cloud Tasks 展開', 'Cloud Tasks へ登録'],
+    ]],
+  ];
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 860 });
+    for (const [id, cases] of diagrams) {
+      await go(id + '/0');
+      for (const [label, text] of cases) {
+        await btn(label).click();
+        expect(await btn(label).getAttribute('aria-pressed') === 'true', id + ' selected scenario');
+        expect((await el('.stage-strip').innerText()).includes(text), id + ' scenario result');
+        expect(
+          await page.evaluate(() => document.documentElement.scrollWidth === innerWidth),
+          id + ' scenario overflow at ' + width,
+        );
+      }
+    }
+  }
+
+  for (const id of week3) {
+    await go(id + '/2');
+    expect(await el('.decision-principle').isVisible(), id + ' decision principle');
+    const questions = el('.reading summary').filter({ hasText: /^Q\. / });
+    expect((await questions.count()) >= 2, id + ' boundary Q&A');
+    await questions.first().click();
+    expect(await questions.first().locator('..').getAttribute('open') !== null, id + ' Q&A opens');
+    await go(id + '/3');
+    expect((await el('textarea').count()) === 3, id + ' lab predictions');
+  }
+  await go('w03-p3/3');
+  const deployment = el('.reading summary').filter({ hasText: '完了記録の直後に 500' });
+  await deployment.click();
+  expect((await deployment.locator('..').locator('pre').innerText()).includes('recorded_then_failed 500'), 'lab has failure simulation');
+
   expect((await el('button button, a button, summary button').count()) === 0, 'nested controls');
   expect(!errors.length, JSON.stringify(errors.slice(0, 16)));
   return units.length * 4 * sizes.length + ' layouts and study interactions passed';

@@ -696,7 +696,7 @@ export const WEEK01_LESSONS: LessonData[] = [
 export const ROADMAP_PREVIEW: RoadmapPreviewWeek[] = [
   { week: 1, stage: '第1段階', title: 'IAM・Cloud Run・認証・予算', topics: '3主体IAM / ADC / WIF / Secret Manager / Budget', status: 'active' },
   { week: 2, stage: '第1段階', title: 'Cloud Run リビジョンとリリース', topics: 'サービス/ジョブ / トラフィック分割 / スケール / Artifact Registry', status: 'active' },
-  { week: 3, stage: '第1段階', title: 'Storage・Firestore・非同期処理', topics: '版管理 / Cloud Tasks 再試行 / 冪等性', status: 'upcoming' },
+  { week: 3, stage: '第1段階', title: 'Storage・Firestore・非同期処理', topics: '版管理 / Cloud Tasks 再試行 / 冪等性', status: 'active' },
   { week: 4, stage: '第1段階', title: 'Cloud Build・Logging・Monitoring', topics: 'ビルド〜観測 / エラー切り分け / 切り戻し', status: 'upcoming' },
   { week: 5, stage: '第2段階', title: 'VPC・ルート・ファイアウォール', topics: 'サブネット / Cloud NAT / 公開入口 vs 送信経路', status: 'upcoming' },
   { week: 6, stage: '第2段階', title: 'LB・DNS・ハイブリッド接続', topics: 'Cloud LB / CDN / VPN vs Interconnect / PSC', status: 'upcoming' },

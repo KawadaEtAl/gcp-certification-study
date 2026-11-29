@@ -7,6 +7,7 @@ export const GLOSSARY_CATEGORY_LABELS: Record<GlossaryCategoryId, string> = {
   'w01-p3': 'Part 3・階層',
   'w01-p4': 'Part 4・予算',
   w02: '第2週・Run/AR',
+  w03: '第3週・保管/状態/非同期',
   overview: '全体像',
 };
 
@@ -98,13 +99,13 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
   },
   {
     id: 'http-status',
-    term: 'HTTP ステータス（200 / 401 / 403）',
+    term: 'HTTP ステータス',
     subtitle: 'HTTP Status Codes',
     category: 'basics',
-    lessons: ['w01-p1', 'w01-p2'],
+    lessons: ['w01-p1', 'w01-p2', 'w03-p3', 'w03-p4'],
     aliases: ['200', '401', '403', 'Permission Denied', '認可エラー'],
     summary:
-      'Web リクエストの結果を伝える 3 桁の番号。`200`＝成功、`401`＝認証エラー（誰かわからない）、`403`＝認可エラー（身元はわかったが権限がない）。',
+      'Web リクエストの結果を伝える 3 桁の番号。`200`＝成功、`202`＝処理の受付（完了は非同期）、`401`＝認証エラー（誰かわからない）、`403`＝認可エラー（身元はわかったが権限がない）。`404`＝対象が見つからない、`409`＝現在の状態と競合（同名の二重登録など）、`429`＝要求が多すぎる、`500`＝サーバー内部エラー、`503`＝一時的に利用できない（過負荷など）。',
     analogy: '`401`＝「社員証を見せてください」、`403`＝「社員証は確認できたが、この部屋には入れません」。',
     examPoint:
       'Cloud Run の入口で 403 なら Invoker 不足、入口は通過したのに裏で 403 なら実行時 SA のデータ権限不足と切り分ける。',
@@ -143,7 +144,7 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     term: '同期処理 と 非同期処理',
     subtitle: 'Synchronous vs Asynchronous',
     category: 'basics',
-    lessons: ['w01-p4'],
+    lessons: ['w01-p4', 'w03-p0', 'w03-p3'],
     aliases: ['同期', '非同期', 'ラグ', '遅延'],
     summary:
       '同期＝リクエストのその場で判定・結果を待つ仕組み。非同期＝裏側で後から集計・通知・処理を進める仕組み（時間差＝ラグがある）。',
@@ -173,7 +174,7 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     term: 'Cloud Storage（バケット / オブジェクト）',
     subtitle: 'オブジェクトストレージ',
     category: 'w01-p1',
-    lessons: ['w00-overview', 'w01-p1', 'w01-p3'],
+    lessons: ['w00-overview', 'w01-p1', 'w01-p3', 'w03-p0', 'w03-p1', 'w03-p2'],
     aliases: ['GCS', 'バケット', 'オブジェクト'],
     summary:
       'PDF・画像・テキストなどのファイルを容量無制限で保管できるクラウド倉庫。入れ物が「バケット」、中のファイルが「オブジェクト」。',
@@ -216,7 +217,7 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     term: 'Invoker（Cloud Run 起動元）',
     subtitle: 'roles/run.invoker',
     category: 'w01-p1',
-    lessons: ['w01-p1', 'w01-p2'],
+    lessons: ['w01-p1', 'w01-p2', 'w03-p3', 'w03-p4'],
     aliases: ['インボーカー', '呼び出し権限', '認証が必要'],
     summary: '非公開の Cloud Run サービスの「入口」を呼び出してよい許可を与えるロール。',
     analogy: '会員制店舗の「入店許可証」。',
@@ -229,7 +230,7 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     term: 'actAs（サービスアカウント利用権限）',
     subtitle: 'iam.serviceAccounts.actAs / roles/iam.serviceAccountUser',
     category: 'w01-p1',
-    lessons: ['w01-p1', 'w01-p2'],
+    lessons: ['w01-p1', 'w01-p2', 'w03-p4'],
     aliases: ['serviceAccountUser', 'アクトアズ', '権限昇格'],
     summary:
       '「このサービスアカウントをアプリに割り当てて使ってよい」という許可。代表ロールは `roles/iam.serviceAccountUser`。',
@@ -369,7 +370,7 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     term: 'ID トークン と OAuth アクセストークン',
     subtitle: 'ID Token (JWT / aud) vs OAuth 2.0 Access Token',
     category: 'w01-p2',
-    lessons: ['w01-p1', 'w01-p2'],
+    lessons: ['w01-p1', 'w01-p2', 'w03-p4'],
     aliases: ['IDトークン', 'アクセストークン', 'aud', 'JWT', 'OAuth'],
     summary:
       'ID トークンは「誰が・誰宛て（`aud`）に呼んだか」を示す身分証、OAuth アクセストークンは「Google Cloud API を操作する通行証」。',
@@ -497,7 +498,7 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     term: 'Pub/Sub',
     subtitle: '非同期メッセージングサービス',
     category: 'w01-p4',
-    lessons: ['w01-p4'],
+    lessons: ['w01-p4', 'w03-p3'],
     aliases: ['パブサブ', '通知連携', 'メッセージング'],
     summary:
       'イベントや通知メッセージ（予算超過通知など）を、送信側と受信側を切り離して非同期に配信するメッセージングサービス。',
@@ -528,7 +529,7 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     term: 'Cloud Scheduler',
     subtitle: 'フルマネージド cron（定期実行トリガー）',
     category: 'w02',
-    lessons: ['w02-p0', 'w02-p1'],
+    lessons: ['w02-p0', 'w02-p1', 'w03-p0', 'w03-p4'],
     aliases: ['スケジューラ', 'cron', '定期実行', 'バッチ起動'],
     summary:
       '「毎晩 2:00」「毎週月曜 9:00」のように cron 形式で指定した時刻に、Cloud Run ジョブの実行 API・HTTP エンドポイント・Pub/Sub トピックを自動起動するマネージドサービス。認証には専用のサービスアカウント（OIDC / OAuth トークン）を設定できる。',
@@ -850,6 +851,246 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
       '第 11 週で `plan`（変更差分の事前確認）と `state`（現在の構成記録）の仕組みを実践する。',
     relatedIds: ['ci-cd'],
   },
+  {
+    id: 'object-versioning',
+    term: 'オブジェクトバージョニングと世代（generation / metageneration）',
+    subtitle: 'Cloud Storage Object Versioning',
+    category: 'w03',
+    lessons: ['w03-p0', 'w03-p1'],
+    aliases: ['バージョニング', '版管理', 'generation', 'metageneration', '非現行バージョン', 'live', 'noncurrent'],
+    summary:
+      'Cloud Storage バケットで有効にしておくと、世代を指定せずに現行版を上書き・削除した際、それまでの現行版が「非現行バージョン（noncurrent）」として保存され続ける仕組み（既定は OFF）。中身が書き込まれるたびに 64 ビット整数の世代番号（generation、英語で「世代・生成」）が新しく振られ、`#<generation>` 指定で過去版をそのまま読み出せる。一方、メタデータだけを更新すると `metageneration`（1 始まり）が増え、`generation` は変わらない。',
+    analogy:
+      '同じファイル名で上書き保存しても、裏側の書庫に世代番号付きの写しが残り、保管されている前の版を番号指定で取り出せる仕組み。',
+    examPoint:
+      '非現行バージョンも通常オブジェクトと同じ保管料金が課金され続けるため、必ずライフサイクル管理（残す世代数や保管日数の上限）とセットで設定する。',
+    relatedIds: ['soft-delete-vs-versioning', 'object-lifecycle', 'snapshot-pointer-swap', 'cloud-storage'],
+  },
+  {
+    id: 'soft-delete-vs-versioning',
+    term: 'Soft Delete（論理削除）とオブジェクトバージョニングの違い',
+    subtitle: 'Soft Delete vs Object Versioning',
+    category: 'w03',
+    lessons: ['w03-p1'],
+    aliases: ['Soft Delete', '論理削除', 'ゴミ箱', '復元'],
+    summary:
+      'Soft Delete は誤削除や上書きで消えたオブジェクトを一定期間（既定 7 日、設定範囲 7〜90 日、0 で無効化可）だけ退避し、緊急時に復元できる安全網。新規バケットでは既定で有効だが、通常アプリから過去版を読み分ける履歴機能ではない。一方、オブジェクトバージョニングは過去世代を非現行版として保持し、`#<generation>` で直接読み取りや比較ができる履歴管理機能。',
+    analogy:
+      'Soft Delete は「7 日間だけゴミ箱に残る誤削除対策」、オブジェクトバージョニングは「保管中の改訂版を世代番号付きで書棚に並べて参照できる版管理」。',
+    examPoint:
+      '「Soft Delete が既定で有効だからバージョニングは不要」は典型的な誤解。誤操作からの緊急復旧は Soft Delete、複数世代の保持や過去版の直接参照は Object Versioning と役割を切り分ける。',
+    relatedIds: ['object-versioning', 'object-lifecycle', 'cloud-storage'],
+  },
+  {
+    id: 'object-lifecycle',
+    term: 'オブジェクトライフサイクル管理（Lifecycle Management）',
+    subtitle: 'Cloud Storage Object Lifecycle Management',
+    category: 'w03',
+    lessons: ['w03-p1'],
+    aliases: ['ライフサイクル', 'numNewerVersions', 'daysSinceNoncurrentTime', '自動削除'],
+    summary:
+      '「新しい版が 3 世代できたら古い非現行版を削除する（`numNewerVersions`）」「非現行になってから 30 日後に削除または安価なストレージクラスへ移す（`daysSinceNoncurrentTime`）」といったルールをバケットに設定し、保管費の膨張を自動で抑える仕組み。',
+    analogy:
+      '最新の改訂版が 3 冊揃ったら、それより古い在庫は毎月自動で倉庫から処分する整理ルール。',
+    examPoint:
+      'オブジェクトバージョニングを有効化したままライフサイクルを設定しないと、上書きのたびに非現行版が無限に積み上がり請求が膨らむ。版管理とライフサイクルは必ず対で設計する。',
+    relatedIds: ['object-versioning', 'soft-delete-vs-versioning', 'cleanup-policy'],
+  },
+  {
+    id: 'snapshot-pointer-swap',
+    term: '不変スナップショットとポインタ切替',
+    subtitle: 'Immutable Snapshot & Pointer Swap',
+    category: 'w03',
+    lessons: ['w03-p0', 'w03-p1', 'w03-p2'],
+    aliases: ['スナップショット', 'ポインタ切替', 'manifest', 'チェックサム', '不変'],
+    summary:
+      '検索索引やマニュアル配布データのように複数ファイルが連動するデータを更新するとき、本番が読んでいる既存ファイルを直接上書きせず、新しい保存先（例：`snapshots/2026-12-01-r3/`）へ全ファイルと目録（マニフェスト）を書き切り、整合性チェックに合格してから Firestore の「最新版ポインタ」だけを 1 回で差し替える公開パターン。',
+    analogy:
+      '展示室のパネルを営業中に 1 枚ずつ貼り替えるのではなく、別室で新展示を丸ごと組み上げて検品し、開館前に案内板の矢印（ポインタ）だけを一瞬で新室へ切り替える運用。',
+    examPoint:
+      '読み込み途中の中途半端なデータ参照を防ぎ、異常時はポインタを旧版へ戻すだけで再生成なしに復旧できる。さらにアプリ側も新スナップショットを完全ロード＆検証してから差し替え、失敗時は旧版を維持する。',
+    relatedIds: ['object-versioning', 'firestore-document-model', 'rollback'],
+  },
+  {
+    id: 'firestore-document-model',
+    term: 'Firestore のデータ構造と上限（1 MiB と書き込みの競合）',
+    subtitle: 'Cloud Firestore (Native Mode) Data Model & Limits',
+    category: 'w03',
+    lessons: ['w03-p0', 'w03-p2'],
+    aliases: ['Firestore', 'コレクション', 'ドキュメント', 'サブコレクション', 'Native mode', 'ホットスポット'],
+    summary:
+      'Google Cloud のフルマネージドなドキュメント型 NoSQL データベース。データベースの中で「コレクション ＞ ドキュメント ＞ サブコレクション ＞ ドキュメント」という順に交互に入れ子になる。1 ドキュメントの最大サイズは 1 MiB で、同じドキュメントへの更新が集中すると競合が起きて処理が遅くなることがある（実際の書き込み性能は競合の度合いや更新するインデックス数に左右される）。新規構築ではリアルタイム機能を備える Native mode を使い、Datastore mode は既存の Datastore API との互換性が必要な場合に選ぶ。',
+    analogy:
+      'ファイル棚（コレクション）の中に A4 用紙 1 枚分の上限（1 MiB）のカルテ（ドキュメント）を入れ、細かい明細は添付フォルダー（サブコレクション）へ分ける台帳。',
+    examPoint:
+      'PDF 本文や巨大な索引は 1 MiB 制限と転送費の観点から Cloud Storage に置き、Firestore には最新版ポインタ・処理状態・排他リースなど軽量な構造化データだけを置く。単一ドキュメントへ毎秒何十回も書き込む設計は競合（ホットスポット）の原因になる。',
+    relatedIds: ['snapshot-pointer-swap', 'atomic-transaction', 'firestore-ttl', 'cloud-storage'],
+  },
+  {
+    id: 'atomic-transaction',
+    term: '原子的操作（Atomic）とトランザクション',
+    subtitle: 'Atomic Operation & Transaction',
+    category: 'basics',
+    lessons: ['w03-p2', 'w03-p3'],
+    aliases: ['原子的', 'アトミック', 'トランザクション', '楽観的ロック', '競合リトライ'],
+    summary:
+      '原子的（Atomic、英語で「それ以上分割できない最小単位」）とは、処理が「すべて成功する」か「まったく行われなかったことになる」かの二択しか起きず、途中状態が外から見えない性質。Firestore のトランザクションは「読んで確認してから書く」操作を原子的に行い、他の同時更新とぶつかった場合は自動で再試行する。',
+    analogy:
+      '口座 A から 1 万円を引いて口座 B に 1 万円を足す処理を 1 回のまとまりにし、「引いただけで足されていない中途半端な瞬間」を絶対に作らない仕組み。',
+    examPoint:
+      'トランザクションは競合時に自動リトライされるため、コールバックの中に外部メール送信や課金 API 呼び出しなどの副作用を書いてはいけない（リトライのたびに複数回送信されてしまう）。',
+    relatedIds: ['firestore-document-model', 'idempotency', 'lease-intent-receipt'],
+  },
+  {
+    id: 'firestore-ttl',
+    term: 'Firestore TTL（Time-to-Live）と非同期削除ラグ',
+    subtitle: 'Firestore TTL Policy',
+    category: 'w03',
+    lessons: ['w03-p2'],
+    aliases: ['TTL', '有効期限', '自動削除', 'Time-to-Live'],
+    summary:
+      'ドキュメント内の日時フィールド（タイムスタンプ）を基準に、期限切れになった古い履歴や一時データをバックグラウンドで自動削除する機能。ただし削除は非同期で行われ、通常は期限到来から 24 時間以内を目安に処理されるため、期限を 1 秒過ぎた瞬間に消えるわけではない。',
+    analogy:
+      '消費期限が過ぎた書類を夜間の清掃スタッフが巡回回収してくれる仕組み。期限が切れた直後の数時間はまだ机の上に残っている可能性がある。',
+    examPoint:
+      'TTL は保管費と肥大化を抑える掃除機能であり、厳密な有効期限チェックの代わりにはならない。アプリやクエリ側でも必ず `expiresAt > now` のような時刻条件で期限切れデータを除外する。',
+    relatedIds: ['firestore-document-model', 'sync-vs-async', 'lease-intent-receipt'],
+  },
+  {
+    id: 'cloud-tasks',
+    term: 'Cloud Tasks（マネージド非同期キューと流量制御）',
+    subtitle: 'Cloud Tasks Managed Queue',
+    category: 'w03',
+    lessons: ['w03-p0', 'w03-p3', 'w03-p4'],
+    aliases: ['Cloud Tasks', 'タスクキュー', 'キュー', '流量制御', 'dispatchDeadline'],
+    summary:
+      '同期 API から切り離した個別処理をキューに預かり、指定した送信レート（`maxDispatchesPerSecond`）と同時実行数（`maxConcurrentDispatches`）を守りながらワーカーの HTTP エンドポイントへ非同期配信するサービス。タスクサイズ上限は公式ドキュメントの参照箇所によって記載が異なる（クォータ表では 1 MiB、個別作成の REST リファレンスでは 100 KB）ため、実務では 100 KB を十分下回る軽量な参照情報だけを載せるのが安全。未来の実行予約は最大 30 日先まで、HTTP ディスパッチのタイムアウト（`dispatchDeadline`）は既定 10 分（15 秒〜30 分）。',
+    analogy:
+      '窓口（同期 API）が受け付けた依頼書をいったん整理箱（キュー）に入れ、奥の作業室（ワーカー）がパンクしないペースで 1 枚ずつ渡してくれる進行係。',
+    examPoint:
+      'HTTP 2xx（200〜299）だけを成功とみなしてタスクを完了する。4xx・5xx・タイムアウトはすべて再試行対象になるため、ワーカー側のエラー設計と冪等性が必須。',
+    relatedIds: ['tasks-vs-pubsub', 'at-least-once', 'idempotency', 'backoff-retry'],
+  },
+  {
+    id: 'tasks-vs-pubsub',
+    term: 'Cloud Tasks と Pub/Sub の違い',
+    subtitle: 'Explicit Invocation vs Event-Driven Fan-out',
+    category: 'w03',
+    lessons: ['w03-p3'],
+    aliases: ['Pub/Sub との違い', 'ファンアウト', '疎結合', '1対1', '1対多'],
+    summary:
+      'Cloud Tasks は「呼び出し側が実行先（ワーカー URL）を明示的に知っており、1 対 1 で処理実行・流量制御・実行時刻予約・タスク名による投入重複抑止を行いたい」ときに使う。一方 Pub/Sub は「送信側は『注文が起きた』というイベントをトピックへ投げるだけで、誰が何社受け取るかを知らない（1 対多のファンアウト・疎結合）」ときに使う。',
+    analogy:
+      'Cloud Tasks は「宛名と配達ペースを指定して担当部署へ送る業務依頼書」、Pub/Sub は「館内放送で出来事をアナウンスし、関心のある部署がそれぞれ自由に反応する仕組み」。',
+    examPoint:
+      '下流 API のレート制限保護や最大 30 日先までの個別遅延実行、タスク名による二重投入抑止が目的なら Cloud Tasks。複数サービスへの同時イベント配信や大規模ストリーミングなら Pub/Sub を選ぶ。',
+    relatedIds: ['cloud-tasks', 'pubsub', 'scheduler-vs-tasks'],
+  },
+  {
+    id: 'at-least-once',
+    term: '少なくとも 1 回配信（At-Least-Once）と曖昧なタイムアウト',
+    subtitle: 'At-Least-Once Delivery & Ambiguous Timeout',
+    category: 'basics',
+    lessons: ['w03-p0', 'w03-p3', 'w03-p4'],
+    aliases: ['At-Least-Once', '少なくとも1回', '重複配信', '曖昧なタイムアウト', 'Exactly-Once'],
+    summary:
+      '分散システムで依頼を取りこぼさないよう、成功応答を確認できないときに再試行設定に従って同じメッセージやタスクを再送する配信方式。ワーカーは処理に成功したのにネットワーク瞬断やタイムアウトで「200 OK」がキューへ戻らない状態（曖昧なタイムアウト）が起きると、キューは未完了と判断して同じ依頼をもう一度送る。',
+    analogy:
+      '電話で注文を伝えた直後に通話が切れ、相手がメモできたか分からないため、取りこぼしを防ぐためにもう一度かけ直して同じ注文を伝える状況。',
+    examPoint:
+      'Cloud Tasks・Cloud Scheduler・Pub/Sub のいずれも「同じ依頼が 2 回届くことは普通に起き得る」前提で設計する。取りこぼし防止は基盤の仕事、二重処理防止は受け手アプリの責任。',
+    relatedIds: ['idempotency', 'cloud-tasks', 'task-dedup-vs-idempotency', 'lease-intent-receipt'],
+  },
+  {
+    id: 'idempotency',
+    term: '冪等性（Idempotency）と冪等キー',
+    subtitle: 'Idempotency & Idempotency Key',
+    category: 'basics',
+    lessons: ['w03-p0', 'w03-p3'],
+    aliases: ['冪等性', 'べき等', 'Idempotency', '冪等キー', '二重処理防止'],
+    summary:
+      '英語の idempotent（同じ操作を何度繰り返しても結果が変わらない、という数学由来の語）が原義。同じ依頼 ID（冪等キー）を持つリクエストが 2 回・3 回届いても、DB への登録・課金・通知などの最終結果が「1 回だけ実行したとき」と完全に一致するように作る設計性質。',
+    analogy:
+      'エレベーターの「5 階」ボタンを 3 回押しても、エレベーターが 5 階に 3 回止まるわけではなく 1 回だけ止まる仕組み。',
+    examPoint:
+      'At-Least-Once 配信の Cloud Tasks や Cloud Scheduler を安全に運用するための必須条件。決定的 ID をキーにして Firestore で処理済み状態を管理することで実現する。',
+    relatedIds: ['at-least-once', 'task-dedup-vs-idempotency', 'lease-intent-receipt', 'atomic-transaction'],
+  },
+  {
+    id: 'task-dedup-vs-idempotency',
+    term: 'タスク名重複抑止とワーカー側冪等性の違い',
+    subtitle: 'Task Name Deduplication vs Worker Idempotency',
+    category: 'w03',
+    lessons: ['w03-p3'],
+    aliases: ['タスク名', '重複抑止', 'ALREADY_EXISTS', 'トゥームストーン'],
+    summary:
+      'Cloud Tasks で決定的なタスク名（例：`deliver-req-0042`）を指定すると、同じ名前のタスクをキューへ二重投入しようとしたときに `409 ALREADY_EXISTS` で弾ける（削除後もしばらく同名再利用がブロックされる）。ただしこれは「キューへの登録重複」を防ぐだけであり、すでに登録された 1 件のタスクがタイムアウト等でワーカーへ再配信されたときの二重実行までは防げない。',
+    analogy:
+      '受付窓口で「同じ番号の依頼書を 2 枚受け取らない」チェック（タスク名重複抑止）だけでは、配達員が応答確認できず同じ 1 枚を 2 回届けたときの重複作業は防げない。作業室側の台帳照合（ワーカー冪等性）が必須。',
+    examPoint:
+      '試験・実務ともに超頻出の誤解ポイント。「タスク名固定＝二重処理ゼロ」ではない。タスク名で投入重複を抑えつつ、ワーカー＋Firestore で実行・外部配信の冪等性を担保する二段構えにする。',
+    relatedIds: ['idempotency', 'at-least-once', 'cloud-tasks', 'lease-intent-receipt'],
+  },
+  {
+    id: 'lease-intent-receipt',
+    term: 'リース（Lease）・配信意図（Intent）・完了証跡（Receipt）',
+    subtitle: 'Processing Lease, Delivery Intent & Receipt',
+    category: 'w03',
+    lessons: ['w03-p2', 'w03-p3'],
+    aliases: ['リース', 'lease', '配信意図', 'intent', '証跡', 'receipt', '排他制御'],
+    summary:
+      '非同期ワーカーが二重処理を防ぐための 3 点状態管理パターン。① リース（Lease＝期限付き使用権）：Firestore 上で「今このワーカーが処理中」という所有権を原子的に確保し並行実行を防ぐ。② 配信意図（Intent）：メール送信など外部副作用を起こす直前に「これから送る」という記録を不変で残す。③ 完了証跡（Receipt）：外部送信が成功した直後に結果 ID を記録する。',
+    analogy:
+      '振込作業の前に担当札を取り（リース）、送金台帳に「送金予定」と書いてから振込を実行し（意図）、完了後に受付番号を控える（証跡）手順。途中で回線が切れたら、台帳と銀行履歴を確認してから再開する。',
+    examPoint:
+      '外部システムへの送信は Firestore トランザクションで巻き戻せない。意図と証跡を分け、さらに前段の重い計算結果を保存しておけば、配信失敗からの復旧時に重い計算をやり直さず配信だけ再開できる。',
+    relatedIds: ['idempotency', 'atomic-transaction', 'at-least-once', 'firestore-ttl'],
+  },
+  {
+    id: 'backoff-retry',
+    term: '指数バックオフ（Exponential Backoff）と 4xx / 5xx 再試行',
+    subtitle: 'Exponential Backoff & Retry Semantics',
+    category: 'basics',
+    lessons: ['w03-p0', 'w03-p3'],
+    aliases: ['指数バックオフ', 'バックオフ', 'backoff', 'ジッター', 'リトライ', '再試行'],
+    summary:
+      '英語の back off（一歩引く）が原義。エラー時に即座に連打せず、1 秒 → 2 秒 → 4 秒 → 8 秒と待ち時間を指数関数的に広げ（さらに微小な揺らぎ＝ジッターを足して同時殺到を避け）ながら再試行する制御。Cloud Tasks では `minBackoff`・`maxBackoff`・`maxDoublings`・`maxAttempts` で調整できる。',
+    analogy:
+      '話し中の電話を 1 秒おきに掛け直して回線をパンクさせるのではなく、1 分、2 分、4 分と間隔を広げながらかけ直す配慮。',
+    examPoint:
+      'Cloud Tasks は HTTP 2xx 以外のすべてを再試行する。入力不正などの恒久エラーで `400 Bad Request` を返しても自動でリトライし続けるため、再試行しても直らないエラーは記録・通知した上で `200` で終了させるか、`maxAttempts` を適切に絞る。',
+    relatedIds: ['cloud-tasks', 'http-status', 'at-least-once'],
+  },
+  {
+    id: 'scheduler-vs-tasks',
+    term: 'Cloud Scheduler と Cloud Tasks の違い',
+    subtitle: 'Cron Schedule vs Individual Async Task',
+    category: 'w03',
+    lessons: ['w03-p0', 'w03-p4'],
+    aliases: ['Scheduler と Tasks', 'cron', '定期実行', '遅延実行'],
+    summary:
+      'Cloud Scheduler は「毎晩午前 2 時」「毎週月曜 9 時」などカレンダー（cron 式）に沿って繰り返し起動するフルマネージド cron。一方 Cloud Tasks は、ユーザー操作やイベントのたびに発生する個別の仕事を「今すぐ」または「最大 30 日先までの指定時刻以降」に配信できるマネージドキュー（失敗や応答不達時は同じ依頼が再配信されることもある）。',
+    analogy:
+      'Cloud Scheduler は「毎朝 2 時に自動で鳴る目覚まし時計」、Cloud Tasks は「依頼が来るたびに依頼票を受け付け、担当者に渡す速さを調整する仕組み」。',
+    examPoint:
+      '定期バッチの起動は Cloud Scheduler、個別リクエストの非同期化・流量制御・遅延実行は Cloud Tasks。実務では「Scheduler で定時起動し、大量の個別処理があれば Tasks へ展開する」組み合わせも多い。',
+    relatedIds: ['cloud-scheduler', 'cloud-tasks', 'scheduler-timezone-token'],
+  },
+  {
+    id: 'scheduler-timezone-token',
+    term: 'Cloud Scheduler のタイムゾーン（既定 UTC）と OIDC / OAuth 切替',
+    subtitle: 'Scheduler Timezone, Attempt Deadline & Token Selection',
+    category: 'w03',
+    lessons: ['w03-p4'],
+    aliases: ['UTC', 'Asia/Tokyo', 'attempt-deadline', 'OIDC', 'OAuth', '時差ズレ'],
+    summary:
+      'Cloud Scheduler のタイムゾーン既定値は `Etc/UTC`。たとえば日本時間の午前 2 時が要件なら、`0 2 * * *` と `--time-zone=Asia/Tokyo` を組み合わせる。同じ式を UTC で評価すると日本時間の午前 11 時になる。1 回の HTTP 試行タイムアウト（`attempt-deadline`）は既定 3 分（180 秒）、設定範囲は 15 秒〜30 分。また認証トークンは宛先によって使い分け、非公開の Cloud Run サービス（`*.run.app`）には OIDC トークン、Cloud Run ジョブ起動 API（`run.googleapis.com`）などの Google Cloud API には OAuth アクセストークンを使う。',
+    analogy:
+      '世界標準時の腕時計（UTC）を東京時間に合わせずに午前 2 時のアラームをセットすると、午前 11 時に鳴ってしまうのと同じ。また建物入口の社員証（OIDC）と Google 事務局窓口の通行証（OAuth）を宛先ごとに持ち替える。',
+    examPoint:
+      '夏時間のある地域では時刻のスキップや重複も起き得るため、日本の業務は Asia/Tokyo を明示する。また Cloud Run ジョブ起動 API は起動受付をすぐ返すため、20 分かかるジョブでも Scheduler の attempt-deadline を 25 分に延ばす必要はない。',
+    relatedIds: ['cloud-scheduler', 'id-vs-oauth-token', 'scheduler-vs-tasks', 'cloud-run-service-vs-job'],
+  },
 ];
 
 /**
@@ -866,6 +1107,11 @@ export const LESSON_KEY_TERM_IDS: Record<LessonId, string[]> = {
   'w02-p2': ['revision', 'traffic-split', 'revision-tag', 'rollback', 'startup-probe', 'expand-and-contract', 'run-invoker', 'tag-vs-digest'],
   'w02-p3': ['concurrency', 'cold-start', 'min-instances', 'scale-to-zero', 'cpu-allocation', 'max-instances', 'quotas', 'startup-probe'],
   'w02-p4': ['artifact-registry', 'tag-vs-digest', 'cloud-build', 'cloud-run-service-agent', 'cleanup-policy', 'container', 'runtime-sa'],
+  'w03-p0': ['object-versioning', 'firestore-document-model', 'snapshot-pointer-swap', 'cloud-tasks', 'idempotency', 'at-least-once', 'cloud-scheduler', 'backoff-retry'],
+  'w03-p1': ['object-versioning', 'soft-delete-vs-versioning', 'object-lifecycle', 'snapshot-pointer-swap', 'cloud-storage', 'rollback'],
+  'w03-p2': ['firestore-document-model', 'snapshot-pointer-swap', 'atomic-transaction', 'firestore-ttl', 'lease-intent-receipt', 'cloud-storage'],
+  'w03-p3': ['cloud-tasks', 'tasks-vs-pubsub', 'at-least-once', 'idempotency', 'task-dedup-vs-idempotency', 'lease-intent-receipt', 'backoff-retry', 'http-status'],
+  'w03-p4': ['cloud-scheduler', 'scheduler-vs-tasks', 'scheduler-timezone-token', 'id-vs-oauth-token', 'at-least-once', 'cloud-run-service-vs-job', 'act-as', 'run-invoker'],
 };
 
 export function getGlossaryTermById(id: string): GlossaryTerm | undefined {

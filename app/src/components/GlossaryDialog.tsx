@@ -26,6 +26,7 @@ const CATEGORY_FILTERS: { id: GlossaryCategoryId; label: string }[] = [
   { id: 'w01-p3', label: 'W1・P3' },
   { id: 'w01-p4', label: 'W1・P4' },
   { id: 'w02', label: '第2週' },
+  { id: 'w03', label: '第3週' },
   { id: 'overview', label: '全体像' },
 ];
 
