@@ -4,8 +4,8 @@
     "category": "設計即断",
     "topic": "第3週 Cloud Storage の版管理とスナップショット",
     "question": "毎晩生成する検索スナップショット（複数ファイル＋マニフェスト、合計 80 MB）を Cloud Storage で公開します。途中不整合や上書き破損を防ぎ、すぐ旧版へ戻せる設計は？",
-    "answer": "新しい不変プレフィックス（snapshots/r03/ 等）へ全ファイルとマニフェストを書き切って検証し、合格後に Firestore の最新版ポインタだけを切り替える。バケットには版管理とライフサイクルを対で設定する。",
-    "reason": "同じパスへ直接上書きすると読み込み途中の API が新旧混在ファイルを踏みます。書き込み・検証・公開を分離すれば、稼働中の旧版を維持しながら新版の公開をやり直せます。",
+    "answer": "版ごとの新しい保存先（snapshots/r03/ 等）へ全ファイルとマニフェストを書き切って検証し、合格後に Firestore の最新版ポインタだけを切り替える。バケットには版管理とライフサイクルを対で設定する。",
+    "reason": "同じパスへ直接上書きすると、読み込み途中の API が新旧の混ざったファイルを読んでしまいます。書き込み・検証・公開を分離すれば、稼働中の旧版を維持しながら新版の公開をやり直せます。",
     "flip_point": "単一オブジェクトの上書き履歴だけ残したい場合は Object Versioning＋#<generation> 参照を使います。",
     "source_ref": "app/#w03-p1",
     "tags": [
@@ -54,7 +54,7 @@
     "id": "pca-w03-004",
     "category": "条件反転",
     "topic": "第3週 Cloud Storage の版管理とスナップショット",
-    "question": "2 つのワーカーが同じオブジェクト名へ同時に書き込む可能性があるとき、先勝ちデータを無言で上書きされないようにする Cloud Storage の前提条件は？",
+    "question": "2 つのワーカーが同じオブジェクト名へ同時に書き込む可能性があるとき、先に書き込まれたデータを意図せず上書きしないようにする Cloud Storage の前提条件は？",
     "answer": "現行版が存在しないときだけ書き込むなら if-generation-match=0、特定世代からの更新のみ許可するなら if-generation-match=<N> を指定する。",
     "reason": "条件が一致しない後発リクエストは 412 Precondition Failed で拒否されるため、楽観的ロックとして同時上書きを防げます。",
     "flip_point": "複数ドキュメントの条件付き状態遷移や排他リースを扱うなら、Cloud Storage ではなく Firestore トランザクションを使います。",
@@ -72,8 +72,8 @@
     "category": "設計即断",
     "topic": "第3週 Firestore の状態管理と参照ポインタ",
     "question": "30 MB のマニュアル本文・検索索引データと、現在公開中の版番号・処理ステータス・排他ロックをどのサービスへ分けて保管しますか？",
-    "answer": "30 MB の不変データ本体は Cloud Storage、最新版ポインタ・処理状態・排他ロックは Firestore（Native mode）へ分ける。",
-    "reason": "Firestore の 1 ドキュメント上限は 1 MiB であり大容量ファイルは置けません。重い不変本体は Cloud Storage、軽量な状態と参照先は Firestore に分担するのが定石です。",
+    "answer": "30 MB のファイル本体（書き換えないデータ）は Cloud Storage、最新版ポインタ・処理状態・排他ロックは Firestore（Native mode）へ分ける。",
+    "reason": "Firestore の 1 ドキュメント上限は 1 MiB であり大容量ファイルは置けません。大きなファイル本体は Cloud Storage、軽量な状態と参照先は Firestore に分担するのが定石です。",
     "flip_point": "複雑な多表 JOIN や SQL トランザクションが必要なら Cloud SQL や Cloud Spanner を検討します。",
     "source_ref": "app/#w03-p2",
     "tags": [
@@ -90,7 +90,7 @@
     "topic": "第3週 Firestore の状態管理と参照ポインタ",
     "question": "Firestore のトランザクションのコールバック関数の中で、状態更新と同時に外部チャットやメール通知 API を直接呼び出しても安全ですか？",
     "answer": "安全ではない。他の書き込みと競合した際に SDK がトランザクションのコールバックを自動再試行し、外部通知が複数回送信される恐れがある。",
-    "reason": "Firestore のトランザクションが失敗するとデータの変更は確定しませんが、外部 API への送信は巻き戻せません。外部副作用は必ずトランザクションの外へ分離し、意図と証跡で管理します。",
+    "reason": "Firestore のトランザクションが失敗するとデータの変更は確定しませんが、外部 API への送信は巻き戻せません。外部通知などの取り消せない処理は必ずトランザクションの外へ分離し、配信意図と完了証跡で管理します。",
     "flip_point": "読み取り結果に依存しない複数ドキュメントの一括書き込みだけならバッチ書き込みを使えます（API リクエスト上限 10 MiB）。",
     "source_ref": "app/#w03-p2",
     "tags": [
@@ -105,9 +105,9 @@
     "id": "pca-w03-007",
     "category": "切り分け",
     "topic": "第3週 Firestore の状態管理と参照ポインタ",
-    "question": "Firestore の TTL を 10 分後に設定したリース文書が、期限から 2 分経ってもクエリ結果に出てきます。また全リクエストのカウントを 1 文書へ集中更新したらエラーが多発しました。原因は？",
+    "question": "Firestore の TTL を 10 分後に設定したリース用ドキュメントが、期限から 2 分経ってもクエリ結果に出てきます。また全リクエストのカウントを 1 ドキュメントへ集中更新したらエラーが多発しました。原因は？",
     "answer": "TTL の削除は非同期（通常 24 時間以内目安）のため期限直後も残る場合がある。アプリ側でも expiresAt > now を必ず判定する。また同一ドキュメントへの高頻度更新は競合（ホットスポット）を起こすため分散カウンタ等へ分ける。",
-    "reason": "TTL は保管費を抑える裏側掃除であり、厳密な有効期限判定の代わりにはなりません。親文書が TTL で消えてもサブコレクションは自動削除されない点にも注意します。",
+    "reason": "TTL は保管費を抑える裏側掃除であり、厳密な有効期限判定の代わりにはなりません。親ドキュメントが TTL で消えてもサブコレクションは自動削除されない点にも注意します。",
     "flip_point": "データベースのロケーションは作成後に変更できないため、Cloud Run や GCS と同じリージョンを最初に選びます。",
     "source_ref": "app/#w03-p2",
     "tags": [
@@ -116,15 +116,15 @@
       "domain::firestore",
       "type::triage"
     ],
-    "diagram_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 360 130\" width=\"360\" height=\"130\" role=\"img\" aria-label=\"期限切れになった文書 → アプリ側で期限判定 → TTL が後で物理削除\"><rect class=\"pca-node\" x=\"4\" y=\"4\" width=\"352\" height=\"38\" rx=\"9\"/><text class=\"pca-label\" x=\"180\" y=\"29\">期限切れになった文書</text><path class=\"pca-flow\" d=\"M22 46v35m-4-5 4 5 4-5\"/><text class=\"pca-edge\" x=\"194\" y=\"69\">アプリ側で期限判定</text><rect class=\"pca-node\" x=\"4\" y=\"88\" width=\"352\" height=\"38\" rx=\"9\"/><text class=\"pca-label\" x=\"180\" y=\"113\">TTL が後で物理削除</text></svg>"
+    "diagram_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 360 130\" width=\"360\" height=\"130\" role=\"img\" aria-label=\"期限切れになったドキュメント → アプリ側で期限判定 → TTL が後で物理削除\"><rect class=\"pca-node\" x=\"4\" y=\"4\" width=\"352\" height=\"38\" rx=\"9\"/><text class=\"pca-label\" x=\"180\" y=\"29\">期限切れになったドキュメント</text><path class=\"pca-flow\" d=\"M22 46v35m-4-5 4 5 4-5\"/><text class=\"pca-edge\" x=\"194\" y=\"69\">アプリ側で期限判定</text><rect class=\"pca-node\" x=\"4\" y=\"88\" width=\"352\" height=\"38\" rx=\"9\"/><text class=\"pca-label\" x=\"180\" y=\"113\">TTL が後で物理削除</text></svg>"
   },
   {
     "id": "pca-w03-008",
     "category": "条件反転",
     "topic": "第3週 Firestore の状態管理と参照ポインタ",
-    "question": "Cloud Storage の新スナップショット公開で「Firestore ポインタを先に更新」すると何が壊れますか？またポインタ切替後にワーカーが新 GCS のロードに失敗したときはどう振る舞うべき？",
-    "answer": "ポインタ先行更新は 404 や未完成ファイル参照を招くため、必ず GCS 書込と検証の後に更新する。ワーカーも新版を完全ロード・検証してからメモリ参照を切り替え、失敗時は旧スナップショットを維持する。",
-    "reason": "書き込み→検証→ポインタ切替→完全ロード後スワップの順を守ることで、公開途中の新旧混在を避け、読み込みに失敗しても稼働中の旧版を使い続けられます。",
+    "question": "Cloud Storage の新スナップショット公開で「Firestore ポインタを先に更新」すると何が壊れますか？またポインタ切替後にワーカーが新 GCS の読み込みに失敗したときはどう振る舞うべき？",
+    "answer": "ポインタ先行更新は 404 や未完成ファイル参照を招くため、必ず GCS 書込と検証の後に更新する。ワーカーも新版をすべて読み込み検証してからメモリ内の参照を切り替え、失敗時は旧スナップショットを維持する。",
+    "reason": "書き込み → 検証 → ポインタ切替 → すべて読み込んで検証してから切り替える手順を守ることで、公開途中の新旧混在を避け、読み込みに失敗しても稼働中の旧版を使い続けられます。",
     "flip_point": "Firestore のモード（Native / Datastore）は空のデータベースに限り変更できますが、本番データ投入後は変更できません。",
     "source_ref": "app/#w03-p2",
     "tags": [
@@ -133,7 +133,7 @@
       "domain::firestore",
       "type::flip"
     ],
-    "diagram_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 360 130\" width=\"360\" height=\"130\" role=\"img\" aria-label=\"書き込みと検証を完了 → 参照先を更新 → 完全ロード後に新版を使用\"><rect class=\"pca-node\" x=\"4\" y=\"4\" width=\"352\" height=\"38\" rx=\"9\"/><text class=\"pca-label\" x=\"180\" y=\"29\">書き込みと検証を完了</text><path class=\"pca-flow\" d=\"M22 46v35m-4-5 4 5 4-5\"/><text class=\"pca-edge\" x=\"194\" y=\"69\">参照先を更新</text><rect class=\"pca-node\" x=\"4\" y=\"88\" width=\"352\" height=\"38\" rx=\"9\"/><text class=\"pca-label\" x=\"180\" y=\"113\">完全ロード後に新版を使用</text></svg>"
+    "diagram_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 360 130\" width=\"360\" height=\"130\" role=\"img\" aria-label=\"書き込みと検証を完了 → 参照先を更新 → 読み込み後に新版を使用\"><rect class=\"pca-node\" x=\"4\" y=\"4\" width=\"352\" height=\"38\" rx=\"9\"/><text class=\"pca-label\" x=\"180\" y=\"29\">書き込みと検証を完了</text><path class=\"pca-flow\" d=\"M22 46v35m-4-5 4 5 4-5\"/><text class=\"pca-edge\" x=\"194\" y=\"69\">参照先を更新</text><rect class=\"pca-node\" x=\"4\" y=\"88\" width=\"352\" height=\"38\" rx=\"9\"/><text class=\"pca-label\" x=\"180\" y=\"113\">読み込み後に新版を使用</text></svg>"
   },
   {
     "id": "pca-w03-009",
@@ -156,8 +156,8 @@
     "id": "pca-w03-010",
     "category": "ひっかけ",
     "topic": "第3週 Cloud Tasks と非同期再試行・冪等性",
-    "question": "Cloud Tasks で依頼 ID から決定的なタスク名（重複抑止）を付けて投入すれば、ワーカーの二重処理は 100% 防げますか？",
-    "answer": "防げない。タスク名重複抑止が防ぐのはキューへの二重投入（409 ALREADY_EXISTS）だけであり、配信後の応答消失による再試行は防げない。最終責任はワーカー＋状態 DB の冪等設計にある。",
+    "question": "Cloud Tasks で依頼 ID から一意に決まるタスク名を付けて登録すれば、ワーカーの二重処理は 100% 防げますか？",
+    "answer": "防げない。タスク名による重複チェックが防ぐのはキューへの二重登録（409 ALREADY_EXISTS）だけであり、配信後の応答消失による再試行は防げない。最終責任はワーカー＋状態 DB の冪等設計にある。",
     "reason": "ワーカーが処理を終えた直後にタイムアウトすると、Cloud Tasks は 2xx を受け取れなければ再試行設定に従って同じタスクを再配信し得ます。Firestore でリース・配信意図・完了証跡を管理して二重実行を防ぎます。",
     "flip_point": "API 作成キューでの削除済みタスク名再利用防止は最大 24 時間（旧 queue.yaml / XML は最大 9 日）です。",
     "source_ref": "app/#w03-p3",
@@ -167,7 +167,7 @@
       "domain::cloud-tasks",
       "type::trap"
     ],
-    "diagram_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 360 130\" width=\"360\" height=\"130\" role=\"img\" aria-label=\"同じ名前の投入は 409 → 登録済み 1 件を再配信 → ワーカーに冪等性が必要\"><rect class=\"pca-node\" x=\"4\" y=\"4\" width=\"352\" height=\"38\" rx=\"9\"/><text class=\"pca-label\" x=\"180\" y=\"29\">同じ名前の投入は 409</text><path class=\"pca-flow\" d=\"M22 46v35m-4-5 4 5 4-5\"/><text class=\"pca-edge\" x=\"194\" y=\"69\">登録済み 1 件を再配信</text><rect class=\"pca-node\" x=\"4\" y=\"88\" width=\"352\" height=\"38\" rx=\"9\"/><text class=\"pca-label\" x=\"180\" y=\"113\">ワーカーに冪等性が必要</text></svg>"
+    "diagram_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 360 130\" width=\"360\" height=\"130\" role=\"img\" aria-label=\"同じ名前の登録は 409 → 登録済み 1 件を再配信 → ワーカーに冪等性が必要\"><rect class=\"pca-node\" x=\"4\" y=\"4\" width=\"352\" height=\"38\" rx=\"9\"/><text class=\"pca-label\" x=\"180\" y=\"29\">同じ名前の登録は 409</text><path class=\"pca-flow\" d=\"M22 46v35m-4-5 4 5 4-5\"/><text class=\"pca-edge\" x=\"194\" y=\"69\">登録済み 1 件を再配信</text><rect class=\"pca-node\" x=\"4\" y=\"88\" width=\"352\" height=\"38\" rx=\"9\"/><text class=\"pca-label\" x=\"180\" y=\"113\">ワーカーに冪等性が必要</text></svg>"
   },
   {
     "id": "pca-w03-011",
@@ -191,8 +191,8 @@
     "category": "条件反転",
     "topic": "第3週 Cloud Tasks と非同期再試行・冪等性",
     "question": "重い調査（30 秒）のあとに外部通知（1 秒）を行う非同期ワーカーで、外部通知だけタイムアウトした場合、再試行時に 30 秒の調査からやり直さず安全に復旧するには？",
-    "answer": "調査結果を Cloud Storage や Firestore に永続化して状態を進め、外部通知の直前に配信意図（intent）、成功後に完了証跡（receipt）を記録する。再試行時は証跡や外部履歴を確認し、未配信を確認できたら通知だけを再開する。配信済みか確認できなければ再送を保留する。",
-    "reason": "高コストな計算と外部副作用を状態境界で切り分けることで、復旧コストを抑えつつ曖昧なタイムアウト時の二重送信も防げます。",
+    "answer": "調査結果を Cloud Storage や Firestore に永続化して状態を進め、外部通知の直前に配信意図（intent）、成功後に完了証跡（receipt）を記録する。再試行時は完了証跡や外部履歴を確認し、未配信を確認できたら通知だけを再開する。配信済みか確認できなければ再送を保留する。",
+    "reason": "高コストな計算処理と外部通知を状態境界で切り分けることで、復旧コストを抑えつつ成否がわからないタイムアウト後の二重送信も防げます。",
     "flip_point": "Cloud Tasks から非公開 Cloud Run サービスへ OIDC 配信するとき、audience は個別パス付きではなくサービスのベース URL を指定します。",
     "source_ref": "app/#w03-p3",
     "tags": [
@@ -224,8 +224,8 @@
     "id": "pca-w03-014",
     "category": "ひっかけ",
     "topic": "第3週 Cloud Scheduler と定期起動・連携設計",
-    "question": "20 分かかる Cloud Run ジョブを Cloud Scheduler から起動するとき、Scheduler の attempt-deadline（既定 3 分）も 25 分に延ばさないと失敗しますか？また前回ジョブが 70 分走ったら次回と重なりませんか？",
-    "answer": "attempt-deadline は延ばす必要がない（:run API は起動受付の Operation をすぐ返すため）。一方、受付返却後に前夜のジョブ本体が走り続けていれば次回起動分と重なり得るため、実行側の Firestore リース等で排他する。",
+    "question": "20 分かかる Cloud Run ジョブを Cloud Scheduler から起動するとき、Scheduler の attempt-deadline（既定 3 分）も 25 分に延ばさないと失敗しますか？また前回のジョブが 70 分かかったら次回と重なりませんか？",
+    "answer": "attempt-deadline は延ばす必要がない（:run API は起動受付の Operation をすぐ返すため）。一方、受付返却後に前回のジョブ本体が走り続けていれば次回起動分と重なり得るため、実行側の Firestore リース等で二重実行を防ぐ（排他制御する）。",
     "reason": "Cloud Scheduler が同時実行を防ぐのは自身の HTTP 送信試行までです。起動受付（Operation が返るまで）とジョブ本体の実行（20〜70 分）は別の時間軸として切り分けます。",
     "flip_point": "Cloud Scheduler から Cloud Run サービスの同期 HTTP 処理を直接待つ場合は、attempt-deadline（既定 3 分、最大 30 分）以内に収める必要があります。",
     "source_ref": "app/#w03-p4",
@@ -261,7 +261,7 @@
     "question": "「毎晩 2 時の定期実行」ではなく、「ユーザーが改訂を予約した 3 日後に 1 回だけ公開処理を実行したい」場合、Cloud Scheduler と Cloud Tasks のどちらを選びますか？",
     "answer": "Cloud Tasks を選び、タスク作成時に scheduleTime（最大 30 日先まで指定可能）を設定して個別予約する。",
     "reason": "カレンダー駆動の繰り返しは Cloud Scheduler、個別イベントごとの非同期・遅延実行は Cloud Tasks の守備範囲です。",
-    "flip_point": "4 サービスを新規構築するときは API→SA/権限→GCS→Firestore→Tasks→Scheduler の順に作り、受け皿が揃う前の空砲エラーを防ぎます。",
+    "flip_point": "4 サービスを新規構築するときは API → SA/権限 → GCS → Firestore → Tasks → Scheduler の順に作り、受け皿が揃う前にエラーが起きるのを防ぎます。",
     "source_ref": "app/#w03-p4",
     "tags": [
       "gcp::pca",
