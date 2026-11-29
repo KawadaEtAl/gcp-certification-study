@@ -64,7 +64,7 @@ const NODE_DETAILS: Record<NodeId, NodeDetail> = {
     title: 'リビジョン管理とリクエスト数に応じた自動スケール',
     subtitle: '0 台〜max-instances まで自動伸縮し、複数リビジョンへトラフィック分割できる',
     explanation:
-      'サービスは同時リクエスト数に応じてコンテナ台数を自動調整し、さらに v1 / v2 リビジョン間のカナリア切替（10% → 100%）や即時ロールバックを備えています。',
+      'サービスは同時リクエスト数に応じてコンテナ台数を自動調整し、さらに v1 / v2 リビジョン間のカナリア切替（10% → 100%）やロールバックを備えています。',
     kvPairs: [
       { label: 'スケーリング基準', value: '同時 HTTP リクエスト数 ÷ Concurrency', tone: 'info' },
       { label: 'リリース機能', value: 'リビジョン不変管理・トラフィック分割・タグ URL', tone: 'allow' },
@@ -282,7 +282,7 @@ export function Week02Part1ServiceVsJobViz({ onStepInsightChange }: Part1Props) 
                       ③ リビジョン切替 ＆ 0〜max 台へ自動伸縮
                     </text>
                     <text x="190" y="242" textAnchor="middle" fontSize="12" fill="#1e4620">
-                      トラフィック 10%→100% / 即時ロールバック可
+                      トラフィック 10%→100% / ロールバック可
                     </text>
                   </g>
 

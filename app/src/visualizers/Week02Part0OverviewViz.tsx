@@ -70,15 +70,15 @@ const OVERVIEW_NODES: Record<OverviewNodeId, OverviewNodeInfo> = {
     order: 3,
     badge: 'Part 2・段階リリース',
     title: 'トラフィック振分 ＆ タグ URL',
-    subtitle: '本番 URL へのアクセスを v1 / v2 へ割合分割し、異常時は数秒で v1=100% へ戻す',
+    subtitle: '本番 URL へのアクセスを v1 / v2 へ割合分割し、異常時はv1=100% へ戻す',
     explanation:
-      '新しいリビジョンをいきなり 100% 公開せず、`--no-traffic --tag v2` で 0% のまま専用タグ URL で事前検証できます。その後 10% → 50% → 100% と段階切替し、エラーが出たら再ビルドなしでルーティングだけ即座に旧版へ戻せます。',
+      '新しいリビジョンをいきなり 100% 公開せず、`--no-traffic --tag v2` で 0% のまま専用タグ URL で事前検証できます。その後 10% → 50% → 100% と段階切替し、エラーが出たら再ビルドなしでルーティングだけ旧版へ戻せます。',
     jumpLessonId: 'w02-p2',
     jumpLabel: 'Part 2：段階切替＆ロールバックを体験する',
     kvPairs: [
       { label: '0% 事前検証', value: '専用タグ URL（`https://v2---...`）で単体確認', tone: 'info' },
       { label: 'カナリア配信', value: '例：v1 90% / v2 10% でエラー率を観測', tone: 'warn' },
-      { label: '即時ロールバック', value: '再ビルド不要・ルーティング変更だけで数秒復旧', tone: 'allow' },
+      { label: 'ロールバック', value: '再ビルド不要・配分の反映を確認', tone: 'allow' },
     ],
     payloadTitle: 'トラフィック配分の状態例',
     sampleJson: {
@@ -209,7 +209,7 @@ const PREREQ_WORDS = [
     termId: 'traffic-split',
     word: 'カナリア ＆ ロールバック',
     sub: 'Canary / Rollback',
-    meaning: '新版へ一部（例 10%）だけ流して安全を確認し、異常時は即座に旧版 100% へ戻す手法。',
+    meaning: '新版へ一部（例 10%）だけ流して安全を確認し、異常時は旧版 100% へ戻す手法。',
     analogy: '新メニューをまず一部テーブルで試食し、不評ならすぐ定番メニューへ戻す運用。',
   },
 ];
@@ -361,7 +361,7 @@ export function Week02Part0OverviewViz({
                       トラフィック段階切替（Part 2）
                     </text>
                     <text x="190" y="262" textAnchor="middle" fontSize="12" fill="#8f4f00">
-                      0% 検証 → 10% カナリア → 3 秒ロールバック
+                      0% 検証 → 10% カナリア → ロールバック
                     </text>
                   </g>
 
@@ -541,7 +541,7 @@ export function Week02Part0OverviewViz({
                       90% / 10% 振分
                     </text>
                     <text x="551" y="122" textAnchor="middle" fontSize="12" fill="#5f6368">
-                      3 秒ロールバック
+                      ロールバック
                     </text>
                   </g>
 

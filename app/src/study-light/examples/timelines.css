@@ -1,0 +1,180 @@
+.time-demo {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  margin: 16px auto 0;
+  max-width: 760px;
+  font-variant-numeric: tabular-nums;
+}
+.time-demo > small {
+  font-size: 13px;
+  line-height: 1.55;
+  color: #465951;
+}
+.time-demo .player {
+  margin: 0;
+}
+.moments,
+.route-state,
+.count-labels,
+.queue-title,
+.count-bar {
+  display: flex;
+}
+.moments {
+  gap: 4px;
+}
+.moments button {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid #aec9bb;
+  border-radius: 8px;
+  background: white;
+  color: #214436;
+  font-size: 14px;
+  padding: 5px 0;
+  min-height: 44px;
+}
+.moments small,
+.route-state b,
+.count-labels b {
+  display: block;
+}
+.moments [aria-pressed='true'] {
+  background: #146449;
+  color: white;
+}
+.route-state span,
+.count-labels span {
+  flex: 1;
+  text-align: center;
+  font-size: 13px;
+}
+.route-state b,
+.count-labels b {
+  font-size: 16px;
+}
+.request-row {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr) 44px;
+  gap: 9px;
+  align-items: center;
+  font-size: 13px;
+  line-height: 1.3;
+}
+.request-row strong {
+  text-align: right;
+}
+.request-track,
+.time-axis {
+  position: relative;
+  height: 30px;
+}
+.time-axis {
+  height: 18px;
+}
+.time-axis span {
+  position: absolute;
+  transform: translateX(-50%);
+}
+.request-track {
+  background: linear-gradient(90deg, transparent 20%, #f5e4bb 20% 40%, transparent 40%);
+  border-bottom: 1px solid #c7d7cf;
+}
+.interval {
+  position: absolute;
+  top: 7px;
+  height: 16px;
+  border: 1px solid currentColor;
+  border-radius: 5px;
+  overflow: hidden;
+  color: #126648;
+  background: white;
+}
+.interval.v2 {
+  color: #345fa2;
+}
+.interval i {
+  display: block;
+  height: 100%;
+  background: currentColor;
+}
+.now-line,
+.count-bar i {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  width: 3px;
+  background: #17271f;
+  transform: translateX(-50%);
+}
+.failed {
+  color: #a43428;
+}
+.time-note {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.55;
+  min-height: 3.1em;
+}
+.queue-lane {
+  padding: 10px;
+  background: white;
+  border: 1px solid #c3d6cb;
+  border-radius: 10px;
+}
+.queue-title {
+  justify-content: space-between;
+  font-size: 14px;
+}
+.count-bar {
+  margin: 7px 0;
+  border-radius: 5px;
+  overflow: hidden;
+  height: 16px;
+}
+.count-bar span {
+  position: relative;
+  overflow: hidden;
+}
+.count-bar i {
+  background: white;
+}
+.count-0 {
+  background: #126648;
+}
+.count-1 {
+  background: #345fa2;
+}
+.count-2 {
+  background: repeating-linear-gradient(135deg, #996911 0 4px, #f3cd79 4px 8px);
+}
+.count-3 {
+  background: #b33c32;
+}
+.count-labels i {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 3px;
+  border-radius: 2px;
+}
+@media (max-width: 540px) {
+  .time-demo {
+    gap: 9px;
+  }
+  .time-note {
+    min-height: 4.65em;
+  }
+  .queue-lane {
+    padding: 8px 4px;
+  }
+}
+.time-demo .moments button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  line-height: 1.25;
+}

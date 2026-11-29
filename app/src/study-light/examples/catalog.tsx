@@ -11,6 +11,19 @@ import type { Unit } from '../ui/Shell';
 
 const ALL_LESSONS: LessonData[] = [WEEK00_LESSON, ...WEEK01_LESSONS, ...WEEK02_LESSONS];
 
+const questions: Partial<Record<LessonData['id'], string>> = {
+  'w00-overview': '社内マニュアルに答えるアプリを、どのサービスを組み合わせて作る？',
+  'w01-p1': 'ポータルから呼べても資料を読めないとき、誰の権限を調べる？',
+  'w01-p2': '秘密鍵を配らずに、アプリはどうやって身元を証明する？',
+  'w01-p3': '新しく追加した秘密まで読めるのは、どこで権限を与えたから？',
+  'w01-p4': '予算を超えてから通知が届くまで、利用と課金はどうなる？',
+  'w02-p0': '同じイメージから、昼の検索と夜の索引更新をどう動かす？',
+  'w02-p1': '夜間の索引更新で一部が失敗したら、どこからやり直す？',
+  'w02-p2': '旧版を100%に戻した後も、新版から500が返るのはなぜ？',
+  'w02-p3': '同じ200件を3台で受けても、処理が遅いと何件が429になる？',
+  'w02-p4': '昨日と同じタグを使っても、別のイメージが動くのはなぜ？',
+};
+
 function unit(
   id: LessonData['id'],
   Diagram: ComponentType<{ hidden: boolean }>,
@@ -22,7 +35,7 @@ function unit(
     lesson,
     name: lesson.shortTitle,
     title: lesson.title,
-    question: lesson.tagline,
+    question: questions[id] ?? lesson.tagline,
     Diagram,
     scope,
   };
@@ -43,7 +56,7 @@ export const units: Unit[] = [
   ),
   unit('w02-p0', () => <OverviewMap />, releaseScope),
   unit('w02-p1', () => <ServiceVsJob />),
-  unit('w02-p2', () => <Traffic />, releaseScope),
-  unit('w02-p3', () => <Capacity />, releaseScope),
+  unit('w02-p2', Traffic, releaseScope),
+  unit('w02-p3', Capacity, releaseScope),
   unit('w02-p4', () => <RegistryFlow />),
 ];

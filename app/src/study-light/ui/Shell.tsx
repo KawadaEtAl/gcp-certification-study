@@ -281,7 +281,7 @@ export function StudyShell({
               ) : (
                 <>
                   <p className="lead">
-                    <GuidedText text={unit.question} />
+                    <GuidedText text={t === 0 ? unit.question : lesson.tagline} />
                   </p>
                   <div className="section-select">
                     <nav className="tabs" aria-label="学習内容">

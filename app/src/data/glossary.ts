@@ -585,8 +585,8 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
   },
   {
     id: 'rollback',
-    term: '即時ロールバック（切り戻し）',
-    subtitle: 'Instant Traffic Rollback',
+    term: 'ロールバック（切り戻し）',
+    subtitle: 'Traffic Rollback',
     category: 'w02',
     lessons: ['w02-p0', 'w02-p2'],
     aliases: ['切り戻し', 'ロールバック', '復旧', 'update-traffic'],
@@ -606,7 +606,7 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     lessons: ['w02-p2'],
     aliases: ['後方互換', 'Expand and Contract', 'DBマイグレーション', 'スキーマ変更'],
     summary:
-      'カナリア配信や即時ロールバックを壊さないために、DB の列変更などを「① Expand（新列を追加し、旧版 v1・新版 v2 の両方が動く状態にする）→ ② アプリを v2 へ完全移行 → ③ Contract（v1 への切り戻しが不要になった後で旧列を削除）」の 3 段階に分ける設計手法。',
+      'カナリア配信やロールバックを壊さないために、DB の列変更などを「① Expand（新列を追加し、旧版 v1・新版 v2 の両方が動く状態にする）→ ② アプリを v2 へ完全移行 → ③ Contract（v1 への切り戻しが不要になった後で旧列を削除）」の 3 段階に分ける設計手法。',
     analogy:
       '橋を架け替えるとき、古い橋を壊してから新しい橋を作るのではなく、隣に新しい橋を並べて開通させ、全員が渡り終えて安全を確認してから古い橋を撤去する手順。',
     examPoint:
@@ -690,13 +690,13 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
   },
   {
     id: 'scale-to-zero',
-    term: 'スケール・トゥ・ゼロと 429 保護',
+    term: 'スケール・トゥ・ゼロと 待機期限切れ（429）',
     subtitle: 'Scale-to-Zero & Max-Instances Throttling (HTTP 429)',
     category: 'w02',
     lessons: ['w02-p3'],
     aliases: ['スケール・トゥ・ゼロ', 'ゼロスケール', '429', 'Too Many Requests'],
     summary:
-      '`min-instances=0` ではトラフィックがないときに稼働台数が 0 台まで縮み課金ゼロ（スケール・トゥ・ゼロ）になる。逆にトラフィック急増で `max-instances × concurrency` の処理上限に達すると、超過リクエストは短時間キュー待ちしたあと `429 Too Many Requests` で同期的に拒否される。',
+      '`min-instances=0` ではトラフィックがないときに稼働台数が 0 台まで縮み課金ゼロ（スケール・トゥ・ゼロ）になる。逆にトラフィック急増で `max-instances × concurrency` の処理上限に達すると、超過リクエストは空きができれば処理され、待機期限までに空きがなければ `429 Too Many Requests` で同期的に拒否される。',
     analogy:
       '暇なときは店を閉めて家賃ゼロにし、大混雑時は入店上限ロープ（`max-instances`）で止めることで、厨房（下流 DB）のパンクや人件費の暴走を防ぐ仕組み。',
     examPoint:

@@ -87,9 +87,9 @@
     "id": "pca-w02-006",
     "category": "設計即断",
     "topic": "第2週 リビジョンと段階切替",
-    "question": "新リビジョンv2で500エラーが急増しました。\n再ビルドを待たずに数秒で安定版v1へ復旧する方法は？",
+    "question": "新リビジョンv2で500エラーが急増しました。\n再ビルドを待たずに安定版v1へ復旧する方法は？",
     "answer": "update-traffic で安定版リビジョンv1へトラフィックを100%戻す。",
-    "reason": "Cloud Runのリビジョンは不変スナップショットとして残っているため、ルーティング比率を書き換えるだけで再ビルド不要・数秒で復旧します。",
+    "reason": "Cloud Runのリビジョンは不変スナップショットとして残っているため、再ビルドは不要です。配分の変更には反映時間があり、処理中のv2の応答は残ります。版別のログとエラー率で復旧を確認します。",
     "flip_point": "後方互換性のないDBスキーマ削除を同時に行うと、トラフィック戻しだけでは復旧できません。",
     "source_ref": "app/#w02-p2",
     "tags": [
@@ -98,7 +98,7 @@
       "domain::release",
       "type::decision"
     ],
-    "diagram_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 360 130\" width=\"360\" height=\"130\" role=\"img\" aria-label=\"v2で500急増 → update-traffic v1=100% → 再ビルド不要・約3秒で復旧\"><rect class=\"pca-node\" x=\"4\" y=\"4\" width=\"352\" height=\"38\" rx=\"9\"/><text class=\"pca-label\" x=\"180\" y=\"29\">v2で500エラー急増</text><path class=\"pca-flow\" d=\"M22 46v35m-4-5 4 5 4-5\"/><text class=\"pca-edge\" x=\"194\" y=\"69\">不変v1へトラフィック100%</text><rect class=\"pca-node\" x=\"4\" y=\"88\" width=\"352\" height=\"38\" rx=\"9\"/><text class=\"pca-label\" x=\"180\" y=\"113\">再ビルド不要・数秒で復旧 ✓</text></svg>"
+    "diagram_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 360 130\" width=\"360\" height=\"130\" role=\"img\" aria-label=\"v2で500急増 → update-traffic v1=100% → 配分の反映とエラー率を確認\"><rect class=\"pca-node\" x=\"4\" y=\"4\" width=\"352\" height=\"38\" rx=\"9\"/><text class=\"pca-label\" x=\"180\" y=\"29\">v2で500エラー急増</text><path class=\"pca-flow\" d=\"M22 46v35m-4-5 4 5 4-5\"/><text class=\"pca-edge\" x=\"194\" y=\"69\">不変v1へトラフィック100%</text><rect class=\"pca-node\" x=\"4\" y=\"88\" width=\"352\" height=\"38\" rx=\"9\"/><text class=\"pca-label\" x=\"180\" y=\"113\">反映とエラー率を確認</text></svg>"
   },
   {
     "id": "pca-w02-007",
@@ -190,7 +190,7 @@
     "topic": "第2週 スケールとコールドスタート",
     "question": "アクセス急増時にCloud Runが429 Too Many Requestsを返し始めました。\nどの3つの設定を突き合わせますか？",
     "answer": "同時リクエスト数に対する「max-instances × concurrency」の上限と、上位のプロジェクト・リージョンクォータ。",
-    "reason": "必要台数（ceil(同時リクエスト÷concurrency)）がmax-instancesやプロジェクトのvCPUクォータを超えると、超過分は待機後に429で拒否されます。",
+    "reason": "必要台数（ceil(同時リクエスト÷concurrency)）がmax-instancesやプロジェクトのvCPUクォータを超えると、待機が発生し得ます。期限内に枠が空けば処理され、空かなければ429になります。",
     "source_ref": "app/#w02-p3",
     "tags": [
       "gcp::pca",

@@ -93,14 +93,14 @@ const RELEASE_STAGES: ReleaseStage[] = [
     v2Healthy: false,
     rolledBack: true,
     tagActive: true,
-    badge: '異常検知・3 秒即時ロールバック',
-    title: 'v2 で 500 急増 → 再ビルドなしで v1=100% へ即時切り戻し',
-    subtitle: '不変リビジョン v1 が無傷で残っているため、ルーティング比率を戻すだけで数秒復旧',
+    badge: '異常検知・ロールバック',
+    title: 'v2 で 500 急増 → 再ビルドなしで v1=100% へ切り戻し',
+    subtitle: '不変リビジョン v1 が無傷で残っているため、ルーティング比率を戻せる',
     explanation:
-      'v2 は起動（Ready）には成功したものの、特定マニュアル検索時に 500 エラーを連発しました。再ビルドやソース書き戻しを待たず `update-traffic --to-revisions=rev-00001-v1=100` を実行するだけで、数秒以内に本番全通信が安定版 v1 へ戻ります。',
+      'v2 は起動（Ready）には成功したものの、特定マニュアル検索時に 500 エラーを連発しました。再ビルドやソース書き戻しを待たず `update-traffic --to-revisions=rev-00001-v1=100` で旧版への配分を指定します。反映後も処理中の応答は残るため、ログで復旧を確認します。',
     cliCommand: 'gcloud run services update-traffic week01-manual-api --to-revisions=week01-manual-api-00001-v1=100',
     errorRateV2: '18.4%（500 検知 → 配信停止済）',
-    rollbackDuration: '約 3 秒（再ビルド不要）',
+    rollbackDuration: '反映時間は変動（再ビルド不要）',
   },
   {
     id: 'complete-100',
@@ -116,7 +116,7 @@ const RELEASE_STAGES: ReleaseStage[] = [
     title: '修正版 v2 へ 100% 切替完了（v1 は安全網として保持）',
     subtitle: '本番 URL の全リクエストを v2 へ移行。旧リビジョン v1 は削除せず残す',
     explanation:
-      '不具合を修正した新リビジョンで再検証を終え、100% 切替を完了しました。トラフィックが 0% になった v1 リビジョンはアイドル課金ゼロで残るため、後日問題が見つかっても即座に戻せる安全網になります。',
+      '不具合を修正した新リビジョンで再検証を終え、100% 切替を完了しました。トラフィックが 0% になった v1 リビジョンはアイドル課金ゼロで残るため、後日問題が見つかっても戻せる安全網になります。',
     cliCommand: 'gcloud run services update-traffic week01-manual-api --to-latest',
     errorRateV2: '0.0%（安定稼働中）',
     rollbackDuration: 'v1 を残置しているため即戻し可能',
@@ -166,7 +166,7 @@ export function Week02Part2RevisionTrafficViz({ onStepInsightChange }: Part2Prop
       ? 'トラフィック比率だけを変更しても新リビジョンは作られず、再ビルドも発生しません'
       : stage.subtitle;
     const explanation = isCustomSplit
-      ? `現在、本番 URL のリクエストは v1 に ${v1Percent}%、v2 に ${v2Percent}% 振り分けられています。トラフィック比率は「サービス設定」層のため、スライダー（update-traffic）だけで数秒以内に反映されます。`
+      ? `現在、本番 URL のリクエストは v1 に ${v1Percent}%、v2 に ${v2Percent}% 振り分けられています。トラフィック比率は「サービス設定」層のため、スライダー（update-traffic）で変更できます。`
       : stage.explanation;
 
     onStepInsightChange({
@@ -190,7 +190,7 @@ export function Week02Part2RevisionTrafficViz({ onStepInsightChange }: Part2Prop
           tone: isRollbackState ? 'deny' : 'allow',
         },
         { label: 'v2 エラー率', value: isCustomSplit ? '0.0%（手動調整中）' : stage.errorRateV2, tone: isRollbackState ? 'deny' : 'neutral' },
-        { label: '切り戻し所要時間', value: isCustomSplit ? '約 3 秒（再ビルド不要）' : stage.rollbackDuration },
+        { label: '切り戻し所要時間', value: isCustomSplit ? '反映時間は変動（再ビルド不要）' : stage.rollbackDuration },
       ],
       payloadTitle: '実行コマンドとサービス状態（JSON）',
       payloadJson: JSON.stringify(
@@ -294,7 +294,7 @@ export function Week02Part2RevisionTrafficViz({ onStepInsightChange }: Part2Prop
             onClick={triggerInstantRollback}
           >
             <RotateCcw size={14} aria-hidden="true" />
-            障害想定→3秒ロールバック
+            障害想定→ロールバック
           </button>
         </div>
 
@@ -339,7 +339,7 @@ export function Week02Part2RevisionTrafficViz({ onStepInsightChange }: Part2Prop
                 v1: {v1Percent}%  ／  v2: {v2Percent}%
               </text>
               <text x="190" y="166" textAnchor="middle" fontSize="11.5" fill="#5f6368">
-                {isRollbackState ? '再ビルド不要・ルーティング変更だけで 3 秒復旧' : '比率変更は新リビジョンを作らず数秒で反映'}
+                {isRollbackState ? '再ビルド不要・配分の反映を確認' : '比率変更は新リビジョンを作らず反映'}
               </text>
 
               {/* Split Arrows */}
@@ -449,7 +449,7 @@ export function Week02Part2RevisionTrafficViz({ onStepInsightChange }: Part2Prop
               role="img"
               aria-label={`Cloud Run リビジョンとトラフィック段階切替図（v1 ${v1Percent}% / v2 ${v2Percent}%）`}
             >
-              <title>リビジョン・トラフィック段階切替＆即時ロールバック</title>
+              <title>リビジョン・トラフィック段階切替＆ロールバック</title>
               <defs>
                 <marker id="w2p2-arr-c" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
                   <path d="M0 1l8 4-8 4z" fill="#0891b2" />
@@ -624,7 +624,7 @@ export function Week02Part2RevisionTrafficViz({ onStepInsightChange }: Part2Prop
                 → ④ 業務 200 OK
               </text>
               <text x="36" y="344" fontSize="12" fill="#5f6368">
-                Ready 成功＝業務正常とは限らないため、0% タグ検証と 10% カナリアで④を観測し、異常時は③だけ戻して数秒復旧する。
+                Ready 成功＝業務正常とは限らないため、0% タグ検証と 10% カナリアで④を観測し、異常時は③だけ戻して復旧を確認する。
               </text>
             </svg>
           )}

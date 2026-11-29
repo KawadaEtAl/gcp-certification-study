@@ -1,10 +1,12 @@
 import { LESSON_KEY_TERM_IDS } from '../../data/glossary';
 import { useState, type ReactNode } from 'react';
-import { ArrowDown, Check, RotateCcw, X } from 'lucide-react';
+import { ArrowDown, Check, RotateCcw } from 'lucide-react';
 import { Art, type ArtName } from '../ui/Art';
 import { Comparison, ChoiceGroup, RatioBar, RangeControl, Insight } from '../ui/Diagrams';
 import { Analogy, TermLink, GuidedText } from '../ui/Help';
 import { CodeBlock, Disclosure } from '../ui/Lesson';
+import { Rollback, QueueRace } from './Timelines';
+import { usePlayback } from '../ui/Playback';
 import { StageStrip } from '../ui/StageStrip';
 
 /* ---------- Week 1 Part 2: Keyless Auth + Token Comparison ---------- */
@@ -428,7 +430,7 @@ const RELEASE_STAGES = [
     healthy: true,
     rolledBack: false,
     title: '10% カナリア配信で実トラフィックの異常を観測',
-    body: '同じ本番 URL の裏側で v1 に 90%、v2 に 10% を振り分けます。万が一バグが潜んでいても影響範囲を 10% に封じ込めたままログとエラー率を確認できます。',
+    body: '同じ本番 URL の裏側で v1 に 90%、v2 に 10% を振り分けます。万が一バグが潜んでいても新版へ送る割合を抑えながらログとエラー率を確認できます。',
     cmd: 'gcloud run services update-traffic week01-manual-api --to-tags=v2=10',
   },
   {
@@ -441,12 +443,12 @@ const RELEASE_STAGES = [
     cmd: 'gcloud run services update-traffic week01-manual-api --to-tags=v2=50',
   },
   {
-    label: '障害→即戻し',
+    label: '切り戻し',
     v2: 0,
     healthy: false,
     rolledBack: true,
-    title: 'v2 で 500 急増 → 再ビルドなしで v1=100% へ即時切り戻し',
-    body: 'v2 は Startup Probe を通過して Ready になりましたが、特定型番の検索で 500 エラーが急増しました。安定版 v1 は不変のまま残っているため、トラフィック配分を戻すだけで再ビルドせずに復旧できます。',
+    title: 'v2 で 500 急増 → 再ビルドなしで v1=100% へ切り戻す',
+    body: 'v2 は Startup Probe を通過して Ready になりましたが、特定型番の検索で 500 エラーが急増しました。安定版 v1 は不変のまま残っているため、再ビルドせずに配分を戻せます。配分の反映後も処理中の検索は続きます。',
     cmd: 'gcloud run services update-traffic week01-manual-api --to-revisions=week01-manual-api-00001-v1=100',
   },
   {
@@ -455,22 +457,28 @@ const RELEASE_STAGES = [
     healthy: true,
     rolledBack: false,
     title: '新版 v2 へ全面移行（旧版 v1 は安全網として残置）',
-    body: '修正版の検証を終えて 100% 切り替えました。トラフィックが 0% の旧リビジョン v1 はアイドル課金ゼロで残るため、後日異常が出てもすぐ戻せます。',
+    body: '修正版の検証を終えて 100% 切り替えました。トラフィックが 0% の旧リビジョン v1 は残しておけば、後日異常が出ても配分を戻せます。',
     cmd: 'gcloud run services update-traffic week01-manual-api --to-latest',
   },
 ];
 
-export function Traffic() {
-  const [stageIdx, setStageIdx] = useState(1);
+export function Traffic({ hidden }: { hidden: boolean }) {
+  const [stageIdx, setStageIdx] = useState(3);
+  const [initial, setInitial] = useState(10);
   const [customShare, setCustomShare] = useState<number | null>(null);
   const stage = RELEASE_STAGES[stageIdx];
-  const share = customShare ?? stage.v2;
+
   const isCustom = customShare !== null;
   const rolledBack = !isCustom && stage.rolledBack;
 
-  const setShare = (n: number) => {
-    setCustomShare(n);
-  };
+  const player = usePlayback(20, 1, hidden || !rolledBack);
+  const share = rolledBack && player.position < 4 ? initial : customShare ?? stage.v2;
+  function selectStage(i: number) {
+    if (i === 3 && !rolledBack) setInitial(share || 10);
+    player.seek(0);
+    setCustomShare(null);
+    setStageIdx(i);
+  }
 
   return (
     <>
@@ -479,54 +487,23 @@ export function Traffic() {
           label="段階リリースのステージ"
           choices={RELEASE_STAGES.map((s) => s.label)}
           value={isCustom ? -1 : stageIdx}
-          onChange={(i) => {
-            setCustomShare(null);
-            setStageIdx(i);
-          }}
+          onChange={selectStage}
         />
-        <RatioBar labels={['旧版 v1', '新版 v2']} second={share} />
-        <RangeControl label="新版への配分" value={share} min={0} max={100} unit="%" onChange={setShare} />
-
-        <div className="sl-gates" aria-label="v2 の 4 つの関門">
-          <div className="sl-gate ok">
-            1. 起動・Ready
-            <b>
-              <Check size={14} style={{ verticalAlign: 'text-bottom' }} /> 通過
-            </b>
-          </div>
-          <div className="sl-gate ok">
-            2. 入口認証
-            <b>Invoker 必須</b>
-          </div>
-          <div className={'sl-gate ' + (rolledBack ? 'bad' : 'ok')}>
-            3. トラフィック
-            <b>v2: {share}%</b>
-          </div>
-          <div className={'sl-gate ' + (rolledBack ? 'bad' : 'ok')}>
-            4. 業務応答
-            <b>
-              {rolledBack ? (
-                <>
-                  <X size={14} style={{ verticalAlign: 'text-bottom' }} /> 500 検知
-                </>
-              ) : (
-                '200 OK'
-              )}
-            </b>
-          </div>
-        </div>
-
-        <button
-          type="button"
-          className="link revert"
-          onClick={() => {
-            setCustomShare(null);
-            setStageIdx(3);
-          }}
-        >
-          <RotateCcw size={16} />
-          旧版に戻す（v1 = 100%）
-        </button>
+        {rolledBack ? <Rollback player={player} initial={initial} /> : (
+          <>
+            <RatioBar labels={['旧版 v1', '新版 v2']} second={share} />
+            <RangeControl label="新版への配分" value={share} min={0} max={100} unit="%" onChange={setCustomShare} />
+            <div className="sl-gates" aria-label="v2 の 4 つの関門">
+              <div className="sl-gate ok">1. 起動・Ready<b><Check size={14} /> 通過</b></div>
+              <div className="sl-gate ok">2. 入口認証<b>Invoker 必須</b></div>
+              <div className="sl-gate ok">3. トラフィック<b>v2: {share}%</b></div>
+              <div className="sl-gate ok">4. 業務応答<b>200 OK</b></div>
+            </div>
+            <button type="button" className="link revert" onClick={() => selectStage(3)}>
+              <RotateCcw size={16} />新版 {share || 10}% から切り戻しを追う
+            </button>
+          </>
+        )}
       </div>
 
       <Insight
@@ -554,10 +531,10 @@ export function Traffic() {
           text={JSON.stringify(
             {
               service: 'week01-manual-api',
-              command: isCustom
+              command: rolledBack && player.position < 4 ? null : isCustom
                 ? `gcloud run services update-traffic week01-manual-api --to-revisions=rev-00001-v1=${100 - share},rev-00002-v2=${share}`
                 : stage.cmd,
-              traffic: { v1: 100 - share, v2: share },
+              requestedTraffic: { v1: 100 - share, v2: share },
               v2Healthy: !rolledBack,
             },
             null,
@@ -576,12 +553,12 @@ const SCALE_PRESETS = [
   { label: '急増飽和 (max=3)', requests: 200, per: 50, minI: 1, maxI: 3 },
 ];
 
-export function Capacity() {
-  const [presetIdx, setPresetIdx] = useState<number>(1);
-  const [requests, setRequests] = useState(1);
-  const [per, setPer] = useState(80);
+export function Capacity({ hidden }: { hidden: boolean }) {
+  const [presetIdx, setPresetIdx] = useState<number>(2);
+  const [requests, setRequests] = useState(200);
+  const [per, setPer] = useState(50);
   const [minI, setMinI] = useState(1);
-  const [maxI, setMaxI] = useState(5);
+  const [maxI, setMaxI] = useState(3);
 
   const rawNeeded = requests === 0 ? 0 : Math.ceil(requests / per);
   const activeCount = Math.min(maxI, Math.max(minI, rawNeeded));
@@ -609,6 +586,12 @@ export function Capacity() {
           onChange={applyPreset}
         />
 
+        {requests > 0 && (
+          <QueueRace key={[requests,per,minI,maxI].join('-')} total={requests}
+            instances={activeCount} per={per} hidden={hidden} />
+        )}
+
+        <h3>到着時の台数と処理枠を変える</h3>
         <RangeControl
           label="同時に処理したい件数"
           value={requests}
@@ -651,10 +634,10 @@ export function Capacity() {
             <b>max-instances</b>
             <ChoiceGroup
               label="最大インスタンス数"
-              choices={['1台', '3台', '5台', '8台']}
-              value={[1, 3, 5, 8].indexOf(maxI)}
+              choices={['1台', '2台', '3台', '5台', '8台']}
+              value={[1, 2, 3, 5, 8].indexOf(maxI)}
               onChange={(i) => {
-                const nextMax = [1, 3, 5, 8][i];
+                const nextMax = [1, 2, 3, 5, 8][i];
                 setPresetIdx(-1);
                 setMaxI(nextMax);
                 if (minI > nextMax) setMinI(nextMax);
@@ -664,8 +647,8 @@ export function Capacity() {
         </div>
 
         <div className="capacity" aria-live="polite">
-          必要 {rawNeeded} 台 → 実稼働 <strong>{activeCount} 台</strong>
-          {isSaturated && <span className="sl-pill bad">+{overflow}件 待機 / 429 保護</span>}
+          到着時に必要 {rawNeeded} 台 → 図では <strong>{activeCount} 台</strong>
+          {isSaturated && <span className="sl-pill bad">+{overflow}件が待機</span>}
           {isColdRisk && <span className="sl-pill warn">0台（次回コールドスタート）</span>}
           {minI > 0 && requests === 0 && <span className="sl-pill ok">ウォーム待機中（アイドル課金あり）</span>}
         </div>
@@ -684,7 +667,7 @@ export function Capacity() {
           {isSaturated && (
             <div className="sl-slot overflow">
               <div>上限超過</div>
-              <small>429 保護</small>
+              <small>到着時に待機</small>
             </div>
           )}
         </div>
@@ -693,11 +676,11 @@ export function Capacity() {
       <Insight
         title={
           isSaturated
-            ? `上限飽和：max-instances=${maxI} で頭打ち（最大 ${maxCap} 件まで）`
+            ? `上限飽和：max-instances=${maxI} で頭打ち（図では同時に ${maxCap} 件まで）`
             : isColdRisk
               ? 'スケール・トゥ・ゼロ（0 台）：課金ゼロだが朝イチにコールドスタート発生'
               : minI > 0 && requests === 0
-                ? `min-instances=${minI} でウォーム待機中（初回遅延なし・アイドル課金あり）`
+                ? `min-instances=${minI} でウォーム待機中（起動待ちを軽減・アイドル課金あり）`
                 : `ceil(${requests} ÷ ${per}) = ${rawNeeded} 台でスムーズに処理`
         }
       >
