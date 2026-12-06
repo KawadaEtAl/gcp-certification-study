@@ -1,0 +1,274 @@
+[
+  {
+    "id": "pca-w04-001",
+    "category": "ひっかけ",
+    "topic": "第4週 認証・ID 基盤の 1 枚整理",
+    "question": "Cloud Run と Cloud Storage が同じプロジェクトにあるとき、ADC（Application Default Credentials）を使えば認証トークンなしで通信できますか？",
+    "answer": "誤り。同じプロジェクト内でもすべての Google Cloud API 呼び出しにはトークンが必要。ADC はトークン不要ではなく、メタデータサーバー等から短命の OAuth アクセストークンを自動取得して添付する仕組み。",
+    "reason": "コードに鍵やトークン取得を書かなくてよいのは、クライアントライブラリが裏側で実行時 SA の短命トークンを自動取得しているためです。コードを書かない Cloud Scheduler / Cloud Tasks では設定側で SA とトークン種別を明示します。",
+    "flip_point": "Google Cloud の外（GitHub Actions 等）でメタデータサーバーが届かない場合は、Workload Identity Federation（WIF）で外部 OIDC トークンを交換します。",
+    "source_ref": "app/#w04-p0",
+    "tags": [
+      "gcp::pca",
+      "week::w04",
+      "domain::iam-auth",
+      "type::trap"
+    ],
+    "diagram_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 360 130\" width=\"360\" height=\"130\" role=\"img\" aria-label=\"Cloud Run SDK（ADC） → メタデータサーバーから自動取得 → 短命 OAuth で Google API へ\"><rect class=\"pca-node\" x=\"4\" y=\"4\" width=\"352\" height=\"38\" rx=\"9\"/><text class=\"pca-label\" x=\"180\" y=\"29\">Cloud Run SDK（ADC）</text><path class=\"pca-flow\" d=\"M22 46v35m-4-5 4 5 4-5\"/><text class=\"pca-edge\" x=\"194\" y=\"69\">メタデータサーバーから自動取得</text><rect class=\"pca-node\" x=\"4\" y=\"88\" width=\"352\" height=\"38\" rx=\"9\"/><text class=\"pca-label\" x=\"180\" y=\"113\">短命 OAuth で Google API へ</text></svg>"
+  },
+  {
+    "id": "pca-w04-002",
+    "category": "設計即断",
+    "topic": "第4週 認証・ID 基盤の 1 枚整理",
+    "question": "OIDC ID トークンと OAuth アクセストークンは、宛先に応じてどう使い分けますか？",
+    "answer": "自作の非公開 Cloud Run サービス（*.run.app）の入口認証には「宛先（aud）付き身分証」である OIDC ID トークン、Google Cloud の公式 API（*.googleapis.com：GCS / Firestore / Cloud Run ジョブ :run 等）には「入館証」である OAuth アクセストークンを使う。",
+    "reason": "OIDC ID トークンは特定の宛先 URL 向けに発行される身分証、OAuth アクセストークンは Google Cloud API 全体へのアクセス権限を示す通行証として役割が分かれています。",
+    "flip_point": "Cloud Run サービスから別の非公開 Cloud Run サービスを HTTP 呼び出しする場合は、SDK の自動 OAuth ではなく宛先 URL を指定して ID トークンを取得して添付します。",
+    "source_ref": "app/#w04-p0",
+    "tags": [
+      "gcp::pca",
+      "week::w04",
+      "domain::iam-auth",
+      "type::decision"
+    ],
+    "diagram_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 360 130\" width=\"360\" height=\"130\" role=\"img\" aria-label=\"宛先ドメインで判定 → *.run.app は OIDC / *.googleapis.com は OAuth → 適切なトークンを添付\"><rect class=\"pca-node\" x=\"4\" y=\"4\" width=\"352\" height=\"38\" rx=\"9\"/><text class=\"pca-label\" x=\"180\" y=\"29\">宛先ドメインで判定</text><path class=\"pca-flow\" d=\"M22 46v35m-4-5 4 5 4-5\"/><text class=\"pca-edge\" x=\"194\" y=\"69\">run.app=OIDC / googleapis=OAuth</text><rect class=\"pca-node\" x=\"4\" y=\"88\" width=\"352\" height=\"38\" rx=\"9\"/><text class=\"pca-label\" x=\"180\" y=\"113\">適切なトークンを添付</text></svg>"
+  },
+  {
+    "id": "pca-w04-003",
+    "category": "切り分け",
+    "topic": "第4週 認証・ID 基盤の 1 枚整理",
+    "question": "「ユーザー管理 SA（自作 SA）」と「Google 管理サービスエージェント」の役割の違いと、サービスエージェントへ手動で権限付与が必要になる代表例は？",
+    "answer": "自作 SA はアプリ実行・ビルド・起動の名札として最小権限を付ける主体。Google 管理サービスエージェント（service-NUMBER@gcp-sa-... 等）は API 有効化時に自動生成される裏方主体。別プロジェクトの Artifact Registry pull や Log Router シンクの外部宛先（writerIdentity）など境界をまたぐ操作で明示付与が必要になる。",
+    "reason": "同一プロジェクト内の基本権限は Google 側で自動管理されますが、別プロジェクトのリソースや新規作成した転送先バケットでは裏方主体への権限付与を明示する必要があります。",
+    "flip_point": "Cloud Tasks / Scheduler から非公開 Cloud Run を呼ぶときの roles/run.invoker はサービスエージェントではなく「起動用 SA（自作 SA）」へ付けます。",
+    "source_ref": "app/#w04-p0",
+    "tags": [
+      "gcp::pca",
+      "week::w04",
+      "domain::iam-auth",
+      "type::triage"
+    ],
+    "diagram_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 360 130\" width=\"360\" height=\"130\" role=\"img\" aria-label=\"誰が裏方で動くか確認 → 自作 SA と Google 管理を分離 → 境界越えでエージェントに権限付与\"><rect class=\"pca-node\" x=\"4\" y=\"4\" width=\"352\" height=\"38\" rx=\"9\"/><text class=\"pca-label\" x=\"180\" y=\"29\">誰が裏方で動くか確認</text><path class=\"pca-flow\" d=\"M22 46v35m-4-5 4 5 4-5\"/><text class=\"pca-edge\" x=\"194\" y=\"69\">自作 SA とサービスエージェントを分離</text><rect class=\"pca-node\" x=\"4\" y=\"88\" width=\"352\" height=\"38\" rx=\"9\"/><text class=\"pca-label\" x=\"180\" y=\"113\">正しい名札に最小権限を付与</text></svg>"
+  },
+  {
+    "id": "pca-w04-004",
+    "category": "設計即断",
+    "topic": "第4週 Cloud Build とビルド用 SA",
+    "question": "ユーザー管理の専用ビルド SA を --service-account で指定して Cloud Build を動かすとき、最小権限と cloudbuild.yaml に必須の設定は？",
+    "answer": "専用ビルド SA に roles/artifactregistry.writer と roles/logging.logWriter のみを付与し、cloudbuild.yaml に options.logging: CLOUD_LOGGING_ONLY（またはユーザー所有ログバケット設定）を明示する。投入者側にはビルド SA への roles/iam.serviceAccountUser（actAs）が必要。",
+    "reason": "専用ビルド SA を指定すると Google 管理の既定ビルドログバケットは利用できないため、ログ出力先を明示しないとビルド開始前にエラーになります。本番 DB 権限はビルド SA に渡しません。",
+    "flip_point": "既存 CI が GitHub Actions で完結している場合は、Cloud Build を使わず WIF でキーレス連携して Artifact Registry へ push する構成も選べます。",
+    "source_ref": "app/#w04-p1",
+    "tags": [
+      "gcp::pca",
+      "week::w04",
+      "domain::cloud-build",
+      "type::decision"
+    ],
+    "diagram_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 360 130\" width=\"360\" height=\"130\" role=\"img\" aria-label=\"専用ビルド SA 指定 → CLOUD_LOGGING_ONLY と AR 書込 → @sha256 を安全に登録\"><rect class=\"pca-node\" x=\"4\" y=\"4\" width=\"352\" height=\"38\" rx=\"9\"/><text class=\"pca-label\" x=\"180\" y=\"29\">専用ビルド SA 指定</text><path class=\"pca-flow\" d=\"M22 46v35m-4-5 4 5 4-5\"/><text class=\"pca-edge\" x=\"194\" y=\"69\">CLOUD_LOGGING_ONLY + AR 書込</text><rect class=\"pca-node\" x=\"4\" y=\"88\" width=\"352\" height=\"38\" rx=\"9\"/><text class=\"pca-label\" x=\"180\" y=\"113\">@sha256 を安全に登録</text></svg>"
+  },
+  {
+    "id": "pca-w04-005",
+    "category": "ひっかけ",
+    "topic": "第4週 Cloud Build とビルド用 SA",
+    "question": "Cloud Build のテスト・ビルド用 SA と、Cloud Run の実行時 SA を同じ 1 つのサービスアカウントにまとめても問題ありませんか？",
+    "answer": "問題がある。ビルド SA はテスト・イメージ作成・AR push のみに限定し、本番データ（GCS / Firestore / Secret）を読む実行時 SA とは分離する。",
+    "reason": "依存パッケージのインストール処理などに悪意あるコードが混入した際、ビルド SA に本番データ権限があるとビルド中に本番データが漏えい・改ざんされるサプライチェーン攻撃のリスクが生じます。",
+    "flip_point": "ビルドステップ内で Secret Manager のテスト用秘密値が必要な場合も、対象シークレット単体への roles/secretmanager.secretAccessor だけを availableSecrets 経由で渡します。",
+    "source_ref": "app/#w04-p1",
+    "tags": [
+      "gcp::pca",
+      "week::w04",
+      "domain::cloud-build",
+      "type::trap"
+    ],
+    "diagram_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 360 130\" width=\"360\" height=\"130\" role=\"img\" aria-label=\"ビルド SA（AR 書込のみ） → 役割と権限を分離 → 実行時 SA（本番データ読取のみ）\"><rect class=\"pca-node\" x=\"4\" y=\"4\" width=\"352\" height=\"38\" rx=\"9\"/><text class=\"pca-label\" x=\"180\" y=\"29\">ビルド SA（AR 書込のみ）</text><path class=\"pca-flow\" d=\"M22 46v35m-4-5 4 5 4-5\"/><text class=\"pca-edge\" x=\"194\" y=\"69\">名札と最小権限を分離</text><rect class=\"pca-node\" x=\"4\" y=\"88\" width=\"352\" height=\"38\" rx=\"9\"/><text class=\"pca-label\" x=\"180\" y=\"113\">実行時 SA（本番データ読取のみ）</text></svg>"
+  },
+  {
+    "id": "pca-w04-006",
+    "category": "条件反転",
+    "topic": "第4週 Cloud Build とビルド用 SA",
+    "question": "cloudbuild.yaml でテストステップ（Step 1）と Docker ビルド（Step 2）・images push を並べたとき、Step 1 が終了コード 1 で失敗するとどうなりますか？また各ステップ間でファイルはどう引き継がれますか？",
+    "answer": "Step 1 が非ゼロ終了した時点でビルド全体が即停止し、Step 2 のビルドも images の Artifact Registry push も実行されない。なお同一ビルド内のステップ間では作業ディレクトリ /workspace が引き継がれる。",
+    "reason": "テストをビルドや push より前に配置することで、壊れたコードがコンテナ化されて倉庫へ混入するのを確実に防げます。ビルド全体タイムアウトの既定は 10 分（最大 24 時間）です。",
+    "flip_point": "複数環境（dev → stg → prod）への承認付き段階昇格やカナリア自動化を行いたい場合は、Cloud Build に加えて CD 専用の Cloud Deploy を組み合わせます。",
+    "source_ref": "app/#w04-p1",
+    "tags": [
+      "gcp::pca",
+      "week::w04",
+      "domain::cloud-build",
+      "type::flip"
+    ],
+    "diagram_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 360 130\" width=\"360\" height=\"130\" role=\"img\" aria-label=\"Step 1 テスト失敗（終了コード 1） → 後続ステップと push を即中断 → 壊れたイメージの入庫を防止\"><rect class=\"pca-node\" x=\"4\" y=\"4\" width=\"352\" height=\"38\" rx=\"9\"/><text class=\"pca-label\" x=\"180\" y=\"29\">Step 1 テスト失敗</text><path class=\"pca-flow\" d=\"M22 46v35m-4-5 4 5 4-5\"/><text class=\"pca-edge\" x=\"194\" y=\"69\">後続ビルドと push を中断</text><rect class=\"pca-node\" x=\"4\" y=\"88\" width=\"352\" height=\"38\" rx=\"9\"/><text class=\"pca-label\" x=\"180\" y=\"113\">壊れたイメージの入庫を防止</text></svg>"
+  },
+  {
+    "id": "pca-w04-007",
+    "category": "切り分け",
+    "topic": "第4週 Cloud Logging と監査・保持",
+    "question": "Cloud Run で HTTP 403 が返ったのにコンテナの stdout ログには何も記録されていません。どのログを確認し、どの層の原因を疑いますか？",
+    "answer": "run.googleapis.com/requests（リクエストログ）を確認し、アプリコードではなく Cloud Run の入口層（roles/run.invoker 不足、OIDC トークン未添付・audience 不一致、IAM 反映遅延）を疑う。",
+    "reason": "入口プロキシで拒否された 401/403 や max-instances 超過の 429 はコンテナへ到達しないため stdout には一切出ません。requests ログと stdout の有無を見るだけで入口層と実行層を即座に切り分けられます。",
+    "flip_point": "stdout に PERMISSION_DENIED が出ている 403 なら入口は通過済みなので、実行時 SA の GCS / Firestore / Secret Manager 権限を調べます。",
+    "source_ref": "app/#w04-p2",
+    "tags": [
+      "gcp::pca",
+      "week::w04",
+      "domain::cloud-logging",
+      "type::triage"
+    ],
+    "diagram_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 360 130\" width=\"360\" height=\"130\" role=\"img\" aria-label=\"requests に 403・stdout は空 → コンテナ未到達で入口拒否 → Invoker と OIDC を点検\"><rect class=\"pca-node\" x=\"4\" y=\"4\" width=\"352\" height=\"38\" rx=\"9\"/><text class=\"pca-label\" x=\"180\" y=\"29\">requests に 403・stdout は空</text><path class=\"pca-flow\" d=\"M22 46v35m-4-5 4 5 4-5\"/><text class=\"pca-edge\" x=\"194\" y=\"69\">コンテナ未到達の入口拒否</text><rect class=\"pca-node\" x=\"4\" y=\"88\" width=\"352\" height=\"38\" rx=\"9\"/><text class=\"pca-label\" x=\"180\" y=\"113\">Invoker と OIDC を点検</text></svg>"
+  },
+  {
+    "id": "pca-w04-008",
+    "category": "設計即断",
+    "topic": "第4週 Cloud Logging と監査・保持",
+    "question": "Cloud Run のアプリから重要度（severity）や業務イベント名で高速検索でき、かつ入口リクエストログと親子で紐づくログを低レイテンシに出す方法は？",
+    "answer": "stdout へ 1 行の JSON（severity・event・message と、X-Cloud-Trace-Context から抽出した logging.googleapis.com/trace）を出力する構造化ログを使う。",
+    "reason": "Cloud Run 基盤が stdout の 1 行 JSON を自動パースして jsonPayload と severity に格納し、trace フィールドで入口の requests ログ配下に紐づけてくれます。API 直接呼び出しより低レイテンシです。",
+    "flip_point": "ログには Authorization ヘッダー・トークン・秘密値・生の個人情報を絶対に出力せず、最小限の識別子（event・request_id・error_code 等）に留めます。",
+    "source_ref": "app/#w04-p2",
+    "tags": [
+      "gcp::pca",
+      "week::w04",
+      "domain::cloud-logging",
+      "type::decision"
+    ],
+    "diagram_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 360 130\" width=\"360\" height=\"130\" role=\"img\" aria-label=\"stdout へ 1 行 JSON 出力 → severity と trace を自動解析 → リクエストログと親子で相関\"><rect class=\"pca-node\" x=\"4\" y=\"4\" width=\"352\" height=\"38\" rx=\"9\"/><text class=\"pca-label\" x=\"180\" y=\"29\">stdout へ 1 行 JSON 出力</text><path class=\"pca-flow\" d=\"M22 46v35m-4-5 4 5 4-5\"/><text class=\"pca-edge\" x=\"194\" y=\"69\">severity と trace を自動解析</text><rect class=\"pca-node\" x=\"4\" y=\"88\" width=\"352\" height=\"38\" rx=\"9\"/><text class=\"pca-label\" x=\"180\" y=\"113\">リクエストログと親子で相関</text></svg>"
+  },
+  {
+    "id": "pca-w04-009",
+    "category": "ひっかけ",
+    "topic": "第4週 Cloud Logging と監査・保持",
+    "question": "Cloud Audit Logs の Admin Activity と Data Access の既定設定・保持期間・課金はどう違いますか？",
+    "answer": "Admin Activity（設定変更）と System Event は常に有効・無効化不可・無料で _Required バケットに 400 日保持。Data Access（データ閲覧・書込）は BigQuery を除き既定無効で必要なサービスのみ有効化し、_Default（既定 30 日・変更可・従量課金）へ入る。",
+    "reason": "データアクセスは件数が膨大になりやすいため既定無効です。監査要件で GCS の読み取り履歴が必要な場合は明示的に DATA_READ を有効化する必要があります。",
+    "flip_point": "_Required の 400 日は変更・除外できません。400 日を超える長期保管や改ざん防止（WORM）が必要なら保持ポリシーロック付きの Cloud Storage へシンクします。",
+    "source_ref": "app/#w04-p2",
+    "tags": [
+      "gcp::pca",
+      "week::w04",
+      "domain::cloud-logging",
+      "type::trap"
+    ],
+    "diagram_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 360 130\" width=\"360\" height=\"130\" role=\"img\" aria-label=\"Admin Activity（常時 400 日無料） → Data Access と区別 → 必要サービスのみ有効化（30 日）\"><rect class=\"pca-node\" x=\"4\" y=\"4\" width=\"352\" height=\"38\" rx=\"9\"/><text class=\"pca-label\" x=\"180\" y=\"29\">Admin Activity（常時 400 日無料）</text><path class=\"pca-flow\" d=\"M22 46v35m-4-5 4 5 4-5\"/><text class=\"pca-edge\" x=\"194\" y=\"69\">Data Access（既定無効）と区別</text><rect class=\"pca-node\" x=\"4\" y=\"88\" width=\"352\" height=\"38\" rx=\"9\"/><text class=\"pca-label\" x=\"180\" y=\"113\">必要時のみ有効化（_Default 30 日）</text></svg>"
+  },
+  {
+    "id": "pca-w04-010",
+    "category": "条件反転",
+    "topic": "第4週 Cloud Logging と監査・保持",
+    "question": "Log Router のシンク宛先（Cloud Storage / BigQuery / Pub/Sub）の使い分けと、シンク作成時に必ず押さえるべき 2 つの制約は？",
+    "answer": "安価な長期アーカイブ・WORM は Cloud Storage、SQL 横断分析は BigQuery、外部 SIEM やリアルタイム連携は Pub/Sub。制約は ① 作成以降の新規ログしか転送されない（過去分は遡らない）、② 宛先への書込権限はシンクの writerIdentity へ付与する。",
+    "reason": "除外フィルタは _Default 等のバケット取り込み前に効くため、不要ログを _Default から除外して課金を抑えつつ、GCS シンクへ長期保管する組み合わせも可能です。",
+    "flip_point": "複数プロジェクトの監査ログを一括集約したい場合は、各プロジェクトに個別作成せず組織やフォルダ単位で集約シンク（--include-children）を作ります。",
+    "source_ref": "app/#w04-p2",
+    "tags": [
+      "gcp::pca",
+      "week::w04",
+      "domain::cloud-logging",
+      "type::flip"
+    ],
+    "diagram_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 360 130\" width=\"360\" height=\"130\" role=\"img\" aria-label=\"Log Router シンク（新規ログから） → writerIdentity に書込権限 → GCS / BigQuery / Pub/Sub\"><rect class=\"pca-node\" x=\"4\" y=\"4\" width=\"352\" height=\"38\" rx=\"9\"/><text class=\"pca-label\" x=\"180\" y=\"29\">Log Router シンク（新規ログから）</text><path class=\"pca-flow\" d=\"M22 46v35m-4-5 4 5 4-5\"/><text class=\"pca-edge\" x=\"194\" y=\"69\">writerIdentity に書込権限付与</text><rect class=\"pca-node\" x=\"4\" y=\"88\" width=\"352\" height=\"38\" rx=\"9\"/><text class=\"pca-label\" x=\"180\" y=\"113\">GCS / BigQuery / Pub/Sub</text></svg>"
+  },
+  {
+    "id": "pca-w04-011",
+    "category": "設計即断",
+    "topic": "第4週 Cloud Monitoring とアラート",
+    "question": "本番運用の異常検知と原因調査において、Cloud Monitoring と Cloud Logging はどう役割分担しますか？またレイテンシはどの統計値で見るべき？",
+    "answer": "Cloud Monitoring（メトリクス）で「症状の常時検知・傾向把握・アラート発火」、Cloud Logging（ログ）で「1 件ごとの原因特定・トレース調査」を行う。レイテンシは平均値ではなく p95・p99（パーセンタイル）で監視する。",
+    "reason": "100 件中 95 件が 50ms、5 件が 10 秒でも平均は約 547ms に埋もれてしまいます。p95/p99 を見ることでユーザーが体感するテール遅延の悪化を逃しません。",
+    "flip_point": "1 リクエスト内部のどの関数や下流 API 呼び出しで何 ms かかっているかを追う場合は、Cloud Trace（分散トレース）を併用します。",
+    "source_ref": "app/#w04-p3",
+    "tags": [
+      "gcp::pca",
+      "week::w04",
+      "domain::cloud-monitoring",
+      "type::decision"
+    ],
+    "diagram_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 360 130\" width=\"360\" height=\"130\" role=\"img\" aria-label=\"Monitoring（5xx 率・p95 で検知） → アラート発火後に切替 → Logging（個別原因を特定）\"><rect class=\"pca-node\" x=\"4\" y=\"4\" width=\"352\" height=\"38\" rx=\"9\"/><text class=\"pca-label\" x=\"180\" y=\"29\">Monitoring（5xx 率・p95 で検知）</text><path class=\"pca-flow\" d=\"M22 46v35m-4-5 4 5 4-5\"/><text class=\"pca-edge\" x=\"194\" y=\"69\">異常検知から原因調査へ</text><rect class=\"pca-node\" x=\"4\" y=\"88\" width=\"352\" height=\"38\" rx=\"9\"/><text class=\"pca-label\" x=\"180\" y=\"113\">Logging（個別原因を特定）</text></svg>"
+  },
+  {
+    "id": "pca-w04-012",
+    "category": "ひっかけ",
+    "topic": "第4週 Cloud Monitoring とアラート",
+    "question": "業務エラーの構造化ログからログベースメトリクスを作るとき、後で個別リクエストを辿れるように request_id をメトリクスラベルへ追加してよいですか？",
+    "answer": "追加してはいけない。毎回異なる request_id のような高カーディナリティ値をラベルにすると時系列数が爆発し、上限到達・欠損・課金急増を引き起こす。",
+    "reason": "メトリクスはラベル値の組み合わせごとに独立した時系列を生成します。ラベルは error_code（数種類）や revision_name など低カーディナリティに絞り、request_id の検索は Cloud Logging 側で行います。",
+    "flip_point": "ログ内の応答時間（ms）などの数値分布を集計したい場合はカウンター型ではなく「分布型（Distribution）」のログベースメトリクスを選びます。",
+    "source_ref": "app/#w04-p3",
+    "tags": [
+      "gcp::pca",
+      "week::w04",
+      "domain::cloud-monitoring",
+      "type::trap"
+    ],
+    "diagram_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 360 130\" width=\"360\" height=\"130\" role=\"img\" aria-label=\"低カーディナリティ（error_code） → メトリクスラベルに採用 → request_id は Logging 側で検索\"><rect class=\"pca-node\" x=\"4\" y=\"4\" width=\"352\" height=\"38\" rx=\"9\"/><text class=\"pca-label\" x=\"180\" y=\"29\">低カーディナリティ（error_code）</text><path class=\"pca-flow\" d=\"M22 46v35m-4-5 4 5 4-5\"/><text class=\"pca-edge\" x=\"194\" y=\"69\">時系列数の爆発を防止</text><rect class=\"pca-node\" x=\"4\" y=\"88\" width=\"352\" height=\"38\" rx=\"9\"/><text class=\"pca-label\" x=\"180\" y=\"113\">request_id は Logging で検索</text></svg>"
+  },
+  {
+    "id": "pca-w04-013",
+    "category": "切り分け",
+    "topic": "第4週 Cloud Monitoring とアラート",
+    "question": "深夜呼び出しを含む高優先度アラートを「CPU 使用率 > 80%（持続時間 0 秒）」で設定したところ誤報が頻発しています。どう見直すべき？",
+    "answer": "CPU のような原因系指標ではなく、ユーザー影響の症状（5xx エラー率・p95 レイテンシ・Uptime Check の疎通断）を条件にし、持続時間（Duration：例 5 分）を設けて一瞬のスパイク誤報を抑える。",
+    "reason": "CPU 80% は効率稼働中の正常状態かもしれません。また持続時間 0 秒だと一時的な揺らぎでアラート疲れを招きます。複数プロジェクト横断監視はメトリクススコープで行います。",
+    "flip_point": "夜間などトラフィックがゼロの時間帯でも障害を検知したい場合は、複数リージョンから定期疎通する Uptime Check（外形監視）を組み合わせます。",
+    "source_ref": "app/#w04-p3",
+    "tags": [
+      "gcp::pca",
+      "week::w04",
+      "domain::cloud-monitoring",
+      "type::triage"
+    ],
+    "diagram_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 360 130\" width=\"360\" height=\"130\" role=\"img\" aria-label=\"症状指標（5xx / p95 / 疎通断） → 持続時間（例 5 分）で判定 → 誤報を抑えて確実に通知\"><rect class=\"pca-node\" x=\"4\" y=\"4\" width=\"352\" height=\"38\" rx=\"9\"/><text class=\"pca-label\" x=\"180\" y=\"29\">症状指標（5xx / p95 / 疎通断）</text><path class=\"pca-flow\" d=\"M22 46v35m-4-5 4 5 4-5\"/><text class=\"pca-edge\" x=\"194\" y=\"69\">持続時間（Duration）で誤報抑制</text><rect class=\"pca-node\" x=\"4\" y=\"88\" width=\"352\" height=\"38\" rx=\"9\"/><text class=\"pca-label\" x=\"180\" y=\"113\">必要な障害だけを通知</text></svg>"
+  },
+  {
+    "id": "pca-w04-014",
+    "category": "設計即断",
+    "topic": "第4週 リリース検証・障害切り分け・復旧観測",
+    "question": "カナリア 10% 配信中の新リビジョン rev-v2 だけで 5xx が急増しました。最優先で行う対応と、その直後に確認すべき項目は？",
+    "answer": "まず再ビルドせず旧リビジョン rev-v1=100 へ即時切り戻して止血する。その後、① トラフィック割当（旧版 100%）、② Monitoring の 5xx 率と p95 レイテンシ回復、③ 直近エラーログ停止と本番 200 疎通の 3 点を実測して復旧を確定する。",
+    "reason": "update-traffic コマンドの成功は設定変更の受付にすぎず、データ破損やリトライ嵐が残れば障害は続きます。原因修正と再ビルドは本番復旧を確認してから行います。",
+    "flip_point": "切り戻しても 5xx が止まらない場合はアプリコードではなく共有データ（Firestore スキーマ／GCS ポインタ）や下流障害を疑い、データ側の切り戻しや障害切り分けへ進みます。",
+    "source_ref": "app/#w04-p4",
+    "tags": [
+      "gcp::pca",
+      "week::w04",
+      "domain::release-ops",
+      "type::decision"
+    ],
+    "diagram_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 360 130\" width=\"360\" height=\"130\" role=\"img\" aria-label=\"旧リビジョンへ 100% 切り戻し → 5xx 率・直近ログ・200 疎通を確認 → 復旧確定後に原因修正\"><rect class=\"pca-node\" x=\"4\" y=\"4\" width=\"352\" height=\"38\" rx=\"9\"/><text class=\"pca-label\" x=\"180\" y=\"29\">旧リビジョンへ 100% 切り戻し</text><path class=\"pca-flow\" d=\"M22 46v35m-4-5 4 5 4-5\"/><text class=\"pca-edge\" x=\"194\" y=\"69\">メトリクス・ログ・疎通の 3 点確認</text><rect class=\"pca-node\" x=\"4\" y=\"88\" width=\"352\" height=\"38\" rx=\"9\"/><text class=\"pca-label\" x=\"180\" y=\"113\">復旧確定後に原因修正</text></svg>"
+  },
+  {
+    "id": "pca-w04-015",
+    "category": "切り分け",
+    "topic": "第4週 リリース検証・障害切り分け・復旧観測",
+    "question": "Cloud Run でエラーが起きたとき、① 入口 403、② 実行時権限 403、③ アプリ 500、④ キャパシティ 429 の 4 層をログとメトリクスでどう見分けますか？",
+    "answer": "① requests に 403・stdout 空＝入口 IAM/トークン、② requests＋stdout に PERMISSION_DENIED＝実行時 SA 権限、③ stdout に構造化 ERROR＋revision_name 確認＝アプリバグ／下流障害、④ requests に 429＋Monitoring の instance_count が上限張り付き＝キャパシティ上限。",
+    "reason": "「requests だけか stdout にも出るか」「revision_name が新版固有か」「instance_count が上限か」の 3 点を見るだけで 1 分以内に原因層を特定できます。",
+    "flip_point": "役割付与直後の約 1 分間だけ一時的に 403 が出る場合は IAM の反映遅延であり、Cloud Tasks 等の指数バックオフ再試行で自然通過することがあります。",
+    "source_ref": "app/#w04-p4",
+    "tags": [
+      "gcp::pca",
+      "week::w04",
+      "domain::release-ops",
+      "type::triage"
+    ],
+    "diagram_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 360 130\" width=\"360\" height=\"130\" role=\"img\" aria-label=\"requests / stdout / instance_count → 4 層（入口・実行権限・アプリ・上限） → 1 分で原因層を特定\"><rect class=\"pca-node\" x=\"4\" y=\"4\" width=\"352\" height=\"38\" rx=\"9\"/><text class=\"pca-label\" x=\"180\" y=\"29\">requests / stdout / instance_count</text><path class=\"pca-flow\" d=\"M22 46v35m-4-5 4 5 4-5\"/><text class=\"pca-edge\" x=\"194\" y=\"69\">4 層マトリクスで切り分け</text><rect class=\"pca-node\" x=\"4\" y=\"88\" width=\"352\" height=\"38\" rx=\"9\"/><text class=\"pca-label\" x=\"180\" y=\"113\">1 分で原因層を特定</text></svg>"
+  },
+  {
+    "id": "pca-w04-016",
+    "category": "ひっかけ",
+    "topic": "第4週 リリース検証・障害切り分け・復旧観測",
+    "question": "壊れた新リビジョン rev-v2 のトラフィックを 0% にして旧版へ切り戻したのに、その後も rev-v2 の 500 エラーログが時折出続けています。何が原因として考えられますか？",
+    "answer": "事前検証のために rev-v2 へ付けていたリビジョンタグ（--tag=cand）の専用 URL が生きたままで、検証スクリプトや社内の誰かがタグ URL へアクセスし続けている。",
+    "reason": "Cloud Run のリビジョンタグ URL は本番トラフィック割当が 0% でも到達可能です。調査が終わったら --remove-tags で外すか、監視フィルタで本番リビジョンと区別します。",
+    "flip_point": "新リビジョンの問題ではなく GCS 検索スナップショット破損が原因なら、Cloud Run のトラフィックではなく Firestore の pointers/active_snapshot を旧世代へ戻します。",
+    "source_ref": "app/#w04-p4",
+    "tags": [
+      "gcp::pca",
+      "week::w04",
+      "domain::release-ops",
+      "type::trap"
+    ],
+    "diagram_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 360 130\" width=\"360\" height=\"130\" role=\"img\" aria-label=\"本番トラフィック 0% → --tag 専用 URL は到達可能 → 調査後に --remove-tags を確認\"><rect class=\"pca-node\" x=\"4\" y=\"4\" width=\"352\" height=\"38\" rx=\"9\"/><text class=\"pca-label\" x=\"180\" y=\"29\">本番トラフィック 0%</text><path class=\"pca-flow\" d=\"M22 46v35m-4-5 4 5 4-5\"/><text class=\"pca-edge\" x=\"194\" y=\"69\">--tag 専用 URL は到達可能</text><rect class=\"pca-node\" x=\"4\" y=\"88\" width=\"352\" height=\"38\" rx=\"9\"/><text class=\"pca-label\" x=\"180\" y=\"113\">不要タグの削除・監視分離を確認</text></svg>"
+  }
+]

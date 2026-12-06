@@ -86,6 +86,7 @@ const WEEK_ART: Record<number, [ArtName, ArtName, ArtName]> = {
   1: ['laptop', 'server', 'bucket'],
   2: ['image', 'identity', 'job'],
   3: ['bucket', 'document-db', 'queue'],
+  4: ['build', 'audit', 'metrics'],
 };
 
 type Marks = Record<string, boolean>;
@@ -297,10 +298,10 @@ export function StudyShell({
                   </div>
                   {t !== 0 && unit.scope && <p className="sub">{unit.scope}</p>}
                   <div hidden={t !== 0}>
-                    <Diagram hidden={t !== 0} />
                     <div className="diagram-story">
-                      <Story story={lesson.story} />
+                      <Story key={id} story={lesson.story} defaultOpen />
                     </div>
+                    <Diagram hidden={t !== 0} />
                   </div>
                   <div hidden={t !== 1}>
                     <Quiz lessonId={id} quiz={lesson.examQuiz} />

@@ -155,6 +155,8 @@ const GCP_LAYERS: {
     weeks: '第3週・第8〜9週',
     services: ['Cloud Storage', 'Firestore', 'Cloud SQL / Spanner', 'Bigtable', 'BigQuery / Pub/Sub / Dataflow'],
     focus: '「ファイルは GCS」「リージョン RDB は Cloud SQL」「世界規模強整合 RDB は Spanner」「大量時系列は Bigtable」「分析 DWH は BigQuery」という選定と棄却理由を整理します。',
+    jumpHash: '#w03-p0/0',
+    jumpLabel: 'Week 3 全体マップへ',
   },
   {
     id: 'ops',
@@ -164,9 +166,9 @@ const GCP_LAYERS: {
     weight: '実装 12.5% ＋ 運用 12.5%',
     weeks: '第1・4週・第11〜15週',
     services: ['Terraform (IaC)', 'Cloud Build', 'Cloud Logging / Monitoring', 'Cloud Billing 予算 / クォータ', 'DR (RTO / RPO)'],
-    focus: '予算通知（非同期・停止しない）とクォータ（同期制御）の区別、段階リリースと切り戻し基準、RTO / RPO に基づく復旧設計を押さえます。',
-    jumpHash: '#w01-p4/0',
-    jumpLabel: 'Week 1 Part 4 へ',
+    focus: '予算通知（非同期・停止しない）とクォータ（同期制御）の区別、Cloud Build・Logging・Monitoring を使った段階リリースと切り戻し・復旧観測を押さえます。',
+    jumpHash: '#w04-p0/0',
+    jumpLabel: 'Week 4 認証整理＆全体マップへ',
   },
   {
     id: 'ai',
@@ -180,7 +182,13 @@ const GCP_LAYERS: {
   },
 ];
 
-const STAGES = [
+const STAGES: {
+  num: string;
+  weeks: string;
+  title: string;
+  goal: string;
+  items: { wk: string; title: string; href?: string }[];
+}[] = [
   {
     num: '第1段階',
     weeks: '第1〜4週',
@@ -189,8 +197,8 @@ const STAGES = [
     items: [
       { wk: 'W01', title: 'IAM・Cloud Run・キーレス認証・予算通知', href: '#w01-p1/0' },
       { wk: 'W02', title: 'Cloud Run サービス/ジョブ・リビジョン・スケール・AR', href: '#w02-p0/0' },
-      { wk: 'W03', title: 'Cloud Storage 版管理・Firestore・Cloud Tasks 再試行' },
-      { wk: 'W04', title: 'Cloud Build・Logging・Monitoring・リリース検証' },
+      { wk: 'W03', title: 'Cloud Storage 版管理・Firestore・Cloud Tasks 再試行', href: '#w03-p0/0' },
+      { wk: 'W04', title: '認証基盤整理・Cloud Build・Logging・Monitoring・リリース検証', href: '#w04-p0/0' },
     ],
   },
   {

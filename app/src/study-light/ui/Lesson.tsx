@@ -1,6 +1,13 @@
-import { Fragment, useId, useState, type ReactNode } from 'react';
+import { Fragment, useId, useState, type CSSProperties, type ReactNode } from 'react';
 import { ArrowRight, ArrowUpRight, BookOpenText, Check, Copy, X, ChevronDown, RotateCcw } from 'lucide-react';
-import type { LessonData, LessonId, QuizQuestion, LessonStory } from '../../types';
+import type {
+  FillInBlankItem,
+  IdentityFlowItem,
+  LessonData,
+  LessonId,
+  QuizQuestion,
+  LessonStory,
+} from '../../types';
 import { ConsoleScreenGallery } from '../../components/ConsoleScreenGallery';
 import { GuidedText, LessonTerms } from './Help';
 
@@ -205,12 +212,188 @@ export function Quiz({ lessonId, quiz: q }: { lessonId: LessonId; quiz: QuizQues
   );
 }
 
+export function IdentityFlowList({
+  items,
+  heading = '主体とトークン（定型 2 行チェック）',
+}: {
+  items: IdentityFlowItem[];
+  heading?: string;
+}) {
+  if (!items.length) return null;
+  return (
+    <section className="id-flow-section" aria-label={heading}>
+      <h2>{heading}</h2>
+      <div className="id-flow-list">
+        {items.map((item) => (
+          <div key={item.flow} className="id-flow-item">
+            <div className="id-flow-head">
+              <h3>
+                <GuidedText text={item.flow} links={false} />
+              </h3>
+              <span className="id-flow-owner" data-kind={item.principalType}>
+                {item.principalType}
+              </span>
+            </div>
+            <dl className="id-flow-rows">
+              <div className="id-flow-row">
+                <dt>誰の名札か</dt>
+                <dd>
+                  <GuidedText text={item.principalDetail} />
+                </dd>
+              </div>
+              <div className="id-flow-row">
+                <dt>トークンはどう付くか</dt>
+                <dd>
+                  <GuidedText text={item.tokenMechanism} />
+                </dd>
+              </div>
+            </dl>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+export function FillInBlankQuiz({
+  storageKey,
+  items,
+  title,
+  intro,
+}: {
+  storageKey: string;
+  items: FillInBlankItem[];
+  title?: string;
+  intro?: string;
+}) {
+  const [answers, setAnswers] = useStored<Record<string, number>>('fill.' + storageKey, {});
+  const answeredCount = items.filter((item) => answers[item.id] !== undefined).length;
+  const correctCount = items.filter((item) => answers[item.id] === item.answerIndex).length;
+
+  return (
+    <section className="fill-quiz" aria-label={title ?? '穴埋めチェック'}>
+      {title && <h2>{title}</h2>}
+      {intro && <p className="sub">{intro}</p>}
+      <div className="fill-quiz-bar">
+        <span role="status">
+          回答済み {answeredCount} / {items.length}（正解 {correctCount} 問）
+        </span>
+        {answeredCount > 0 && (
+          <button type="button" className="link" onClick={() => setAnswers({})}>
+            <RotateCcw size={15} />
+            すべてやり直す
+          </button>
+        )}
+      </div>
+      <div className="fill-quiz-items">
+        {items.map((item, idx) => {
+          const picked = answers[item.id];
+          const hasPicked = picked !== undefined;
+          const isCorrect = picked === item.answerIndex;
+          return (
+            <fieldset key={item.id} className="fill-item">
+              <legend>
+                <span className="fill-tag">{item.category}</span>
+                <span>
+                  問 {idx + 1}：<GuidedText text={item.prompt} links={false} />
+                </span>
+              </legend>
+              <div className="fill-choices" role="group" aria-label={`問 ${idx + 1} の選択肢`}>
+                {item.choices.map((choice, cIdx) => {
+                  const active = picked === cIdx;
+                  const tone = active ? (cIdx === item.answerIndex ? 'correct' : 'wrong') : undefined;
+                  return (
+                      <button
+                        key={choice}
+                        type="button"
+                        className="fill-choice"
+                        data-state={tone}
+                        aria-pressed={active}
+                        onClick={() => setAnswers({ ...answers, [item.id]: cIdx })}
+                      >
+                        <span>
+                          <GuidedText text={choice} links={false} />
+                        </span>
+                      </button>
+                  );
+                })}
+              </div>
+              <div role="status" aria-live="polite">
+                {hasPicked && (
+                  <div className={'fill-feedback' + (isCorrect ? ' ok' : ' bad')}>
+                    <strong>
+                      {isCorrect ? <Check size={16} /> : <X size={16} />}
+                      {isCorrect ? '正解' : `正解は「${item.choices[item.answerIndex]}」`}
+                    </strong>
+                    <CopyText text={item.explanation} />
+                  </div>
+                )}
+              </div>
+            </fieldset>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+export function SemanticTable({
+  caption,
+  headers,
+  rows,
+}: {
+  caption: string;
+  headers: string[];
+  rows: string[][];
+}) {
+  const captionId = useId();
+  const labelVars = headers.reduce<Record<string, string>>((acc, h, idx) => {
+    acc[`--col-${idx + 1}`] = `"${h.replace(/"/g, '\\"')}"`;
+    return acc;
+  }, {});
+
+  return (
+    <div tabIndex={0} role="region" aria-labelledby={captionId} className="sl-table-wrap">
+      <table className="sl-table" style={labelVars as CSSProperties}>
+        <caption id={captionId}>{caption}</caption>
+        <thead>
+          <tr>
+            {headers.map((h) => (
+              <th key={h} scope="col">
+                {h}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((cells, rIdx) => (
+            <tr key={cells[0] ?? rIdx}>
+              {cells.map((cell, cIdx) =>
+                cIdx === 0 ? (
+                  <th key={cIdx} scope="row">
+                    <GuidedText text={cell} />
+                  </th>
+                ) : (
+                  <td key={cIdx}>
+                    <GuidedText text={cell} />
+                  </td>
+                ),
+              )}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 export function Explanation({ lesson: l }: { lesson: LessonData }) {
   const screens = l.consoleScreens ?? [];
   const hasCaptured = screens.some((s) => Boolean(s.imagePath));
   return (
     <article className="reading">
       <Story story={l.story} defaultOpen />
+      {!!l.identityFlows?.length && <IdentityFlowList items={l.identityFlows} />}
       <section>
         <h2>判断の順序</h2>
         <ol>
@@ -346,12 +529,20 @@ export function Lab({ lesson: l }: { lesson: LessonData }) {
         />
       ))}
       <section>
-        <h2>図を描く</h2>
+        <h2>図を描く（1 枚 1 テーマ）</h2>
         <CopyText text={g?.handDrawTheme ?? '図を閉じて、登場する人やサービスを紙に描いてみましょう。'} />
         {g?.handDrawChecklist.map((x) => (
           <CopyText key={x} text={'・' + x} />
         ))}
       </section>
+      {g?.fillInBlanks?.length && (
+        <FillInBlankQuiz
+          storageKey={'lab-' + l.id}
+          items={g.fillInBlanks}
+          title={g.fillInBlanksTitle ?? '穴埋めチェック（過密になりやすい論点の確認）'}
+          intro="手書き作図に詰め込みにくい権限区分・ログ種別・比較軸は、ここで穴埋めして抜けを確認します。"
+        />
+      )}
       {g && (
         <section>
           <h2>実機で確かめる</h2>
@@ -359,8 +550,14 @@ export function Lab({ lesson: l }: { lesson: LessonData }) {
           <p className="sub">
             学習用プロジェクトと復元方法を確認してから進めてください。この画面からコマンドは実行されません。
           </p>
+          {g.commandScopeLegend && (
+            <div className="callout-box">
+              <CopyText text={g.commandScopeLegend} />
+            </div>
+          )}
           {g.minimalCommands.map((x) => (
             <Disclosure key={x.title} title={x.title}>
+              {x.scopeNote && <p className="lab-scope-note">{x.scopeNote}</p>}
               <CopyText text={x.purpose} />
               <CodeBlock text={x.command} />
               <CopyText text={x.observe} />
@@ -391,6 +588,12 @@ export function Lab({ lesson: l }: { lesson: LessonData }) {
           <CopyText text={l.miniQuiz.answer} />
         </Disclosure>
       </section>
+      {g?.milestoneNote && (
+        <section className="callout-box">
+          <h2>{g.milestoneNote.title}</h2>
+          <CopyText text={g.milestoneNote.body} />
+        </section>
+      )}
     </article>
   );
 }

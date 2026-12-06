@@ -13,7 +13,12 @@ export type LessonId =
   | 'w03-p1'
   | 'w03-p2'
   | 'w03-p3'
-  | 'w03-p4';
+  | 'w03-p4'
+  | 'w04-p0'
+  | 'w04-p1'
+  | 'w04-p2'
+  | 'w04-p3'
+  | 'w04-p4';
 
 export type InspectorTabId = 'quiz' | 'step' | 'deepdive' | 'lab';
 
@@ -25,6 +30,7 @@ export type GlossaryCategoryId =
   | 'w01-p4'
   | 'w02'
   | 'w03'
+  | 'w04'
   | 'overview';
 
 export interface GlossaryTerm {
@@ -120,6 +126,7 @@ export interface LabPredictionItem {
 
 export interface LabCommandStep {
   title: string;
+  scopeNote?: string;
   purpose: string;
   command: string;
   observe: string;
@@ -130,18 +137,38 @@ export interface LabHiddenActorItem {
   detail: string;
 }
 
+export interface IdentityFlowItem {
+  flow: string;
+  principalType: '自作 SA' | 'Google 管理サービスエージェント' | '開発者 / 呼び出し元';
+  principalDetail: string;
+  tokenMechanism: string;
+}
+
+export interface FillInBlankItem {
+  id: string;
+  category: string;
+  prompt: string;
+  choices: string[];
+  answerIndex: number;
+  explanation: string;
+}
+
 export interface LabGuideData {
   title: string;
   sandboxSummary: string;
   predictions: LabPredictionItem[];
   handDrawTheme: string;
   handDrawChecklist: string[];
+  fillInBlanksTitle?: string;
+  fillInBlanks?: FillInBlankItem[];
+  commandScopeLegend?: string;
   minimalCommands: LabCommandStep[];
   voiceExplainPrompts: string[];
   hiddenActorsTitle: string;
   hiddenActors: LabHiddenActorItem[];
   hierarchyLevelsTitle: string;
   hierarchyLevels: LabHiddenActorItem[];
+  milestoneNote?: { title: string; body: string };
 }
 
 export interface LessonBoundaryQa {
@@ -168,13 +195,19 @@ export interface LessonData {
     | '版管理・保管'
     | '状態・参照'
     | '非同期・冪等性'
-    | '定期起動';
+    | '定期起動'
+    | '認証基盤・全体図'
+    | 'ビルド・CI'
+    | 'ログ・監査'
+    | '監視・アラート'
+    | 'リリース検証';
   shortTitle: string;
   title: string;
   tagline: string;
   story: LessonStory;
   visualTypeLabel: string;
   estimatedMinutes: number;
+  identityFlows?: IdentityFlowItem[];
   examQuiz: QuizQuestion;
   thinkingChart: { label: string; detail: string }[];
   decisionPrinciple?: string;

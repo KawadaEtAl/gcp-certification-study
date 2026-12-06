@@ -3,6 +3,7 @@ import type { LessonData } from '../../types';
 import { WEEK00_LESSON, WEEK01_LESSONS } from '../../data/week01';
 import { WEEK02_LESSONS } from '../../data/week02';
 import { WEEK03_LESSONS } from '../../data/week03';
+import { WEEK04_LESSONS } from '../../data/week04';
 import { Week0Overview } from './Week0Overview';
 import { Permissions } from './Permissions';
 import { Hierarchy } from './Hierarchy';
@@ -11,9 +12,22 @@ import { AuthPaths, OverviewMap, ServiceVsJob, Traffic, Capacity, RegistryFlow }
 import {
   Week3OverviewMap, StorageVersioningViz, FirestorePointerViz, CloudTasksIdempotencyViz, SchedulerIntegrationViz,
 } from './Week3Patterns';
+import {
+  Week4AuthAndOverviewMap,
+  CloudBuildFlowViz,
+  CloudLoggingViz,
+  CloudMonitoringViz,
+  ReleaseVerificationViz,
+} from './Week4Patterns';
 import type { Unit } from '../ui/Shell';
 
-const ALL_LESSONS: LessonData[] = [WEEK00_LESSON, ...WEEK01_LESSONS, ...WEEK02_LESSONS, ...WEEK03_LESSONS];
+const ALL_LESSONS: LessonData[] = [
+  WEEK00_LESSON,
+  ...WEEK01_LESSONS,
+  ...WEEK02_LESSONS,
+  ...WEEK03_LESSONS,
+  ...WEEK04_LESSONS,
+];
 
 const questions: Partial<Record<LessonData['id'], string>> = {
   'w00-overview': '社内マニュアルに答えるアプリを、どのサービスを組み合わせて作る？',
@@ -31,6 +45,11 @@ const questions: Partial<Record<LessonData['id'], string>> = {
   'w03-p2': 'PDF 本文と最新版ポインタは、なぜ Cloud Storage と Firestore に分ける？',
   'w03-p3': '同じタスクが再配信されたとき、二重処理を防ぐ最終責任はどこにある？',
   'w03-p4': '毎晩 2 時に設定したつもりが午前 11 時に動き、ジョブ起動で認証に失敗するのはなぜ？',
+  'w04-p0': '自作 SA とサービスエージェント、ADC、OIDC / OAuth はどう繋がり、第4週のビルド〜監視へどう活きる？',
+  'w04-p1': '専用ビルド SA を指定した Cloud Build で、ログエラーや本番権限の混入をどう防ぐ？',
+  'w04-p2': '入口 403 とアプリ 500 はどのログで見分け、監査ログの保持と転送はどう設計する？',
+  'w04-p3': 'ログとメトリクスはどう分業し、平均遅延や高カーディナリティの罠をどう避ける？',
+  'w04-p4': 'カナリア配信でエラーが急増したとき、切り分け・切り戻し・復旧確認は何を順に見る？',
 };
 
 function unit(
@@ -53,6 +72,7 @@ function unit(
 const releaseScope =
   '切り戻し時間や台数は説明用の例です。実際の反映時間・稼働台数・費用を保証するものではありません。';
 const deliveryScope = '図の時刻と試行回数は一例です。配信結果は宛先の応答と再試行設定で変わります。';
+const obsScope = '図の件数・遅延・保持条件は設計例です。実環境では各サービスの最新クォータと料金を確認してください。';
 
 export const units: Unit[] = [
   unit('w00-overview', () => <Week0Overview />),
@@ -74,4 +94,9 @@ export const units: Unit[] = [
   unit('w03-p2', FirestorePointerViz),
   unit('w03-p3', CloudTasksIdempotencyViz, deliveryScope),
   unit('w03-p4', SchedulerIntegrationViz, deliveryScope),
+  unit('w04-p0', Week4AuthAndOverviewMap),
+  unit('w04-p1', CloudBuildFlowViz),
+  unit('w04-p2', CloudLoggingViz, obsScope),
+  unit('w04-p3', CloudMonitoringViz, obsScope),
+  unit('w04-p4', ReleaseVerificationViz, releaseScope),
 ];

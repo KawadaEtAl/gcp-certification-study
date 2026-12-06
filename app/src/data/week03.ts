@@ -79,7 +79,7 @@ const WEEK03_CORE_LAB_GUIDE: LabGuideData = {
       command:
         "gcp tasks queues create \"$QUEUE\" --location=\"$REGION\" \\\n  --max-dispatches-per-second=2 --max-concurrent-dispatches=2 \\\n  --max-attempts=3 --max-retry-duration=0s --min-backoff=5s --log-sampling-ratio=1\ngcp tasks queues describe \"$QUEUE\" --location=\"$REGION\"\n\nREQUEST_ID=\"req-$SUFFIX\"\nenqueue() {\n  gcp tasks create-http-task \"deliver-$REQUEST_ID\" \\\n    --queue=\"$QUEUE\" --location=\"$REGION\" --method=POST \\\n    --url=\"$URL/worker/deliver\" \\\n    --oidc-service-account-email=\"$TASKS_SA\" --oidc-token-audience=\"$URL\" \\\n    --header='Content-Type: application/json' \\\n    --body-content=\"{\\\"requestId\\\":\\\"$REQUEST_ID\\\"}\"\n}\nenqueue\nenqueue  # ALREADY_EXISTS は想定どおり\ngcp run services logs read \"$SERVICE\" --region=\"$REGION\" --limit=20\nfirestore \"$DOCS/lab_receipts/$REQUEST_ID\"",
       observe:
-        '同じタスク名での 2 回目の登録は `ALREADY_EXISTS` になります。ワーカー側では同じ `requestId` に対して `recorded_then_failed 500` と `already_recorded 204` が順に出ることを確認します。Cloud Logging の反映を待って読み直し、Firestore の完了記録が 1 件だけであることを確かめます。',
+        '同じタスク名での 2 回目の登録は `ALREADY_EXISTS` になります。ワーカー側では同じ `requestId` に対して `recorded_then_failed 500` と `already_recorded 204` が順に出ることを確認します。`roles/run.invoker` 付与直後は IAM 反映まで約 1 分かかり入口で `403` が返ることがありますが、指数バックオフ再試行で通過する挙動も含めて観測できます。Cloud Logging の反映を待って読み直し、Firestore の完了記録が 1 件だけであることを確かめます。',
     },
     {
       title: '6. Cloud Scheduler の日本時間設定と認証を確かめる',
@@ -88,7 +88,7 @@ const WEEK03_CORE_LAB_GUIDE: LabGuideData = {
       command:
         "gcp scheduler jobs create http \"$SCHEDULE\" \\\n  --location=\"$REGION\" --schedule=\"0 2 * * *\" --time-zone=\"Asia/Tokyo\" \\\n  --uri=\"$URL/internal/trigger\" --http-method=POST \\\n  --oidc-service-account-email=\"$SCHEDULER_SA\" --oidc-token-audience=\"$URL\"\ngcp scheduler jobs describe \"$SCHEDULE\" --location=\"$REGION\" \\\n  --format='yaml(schedule,timeZone,scheduleTime,state)'\ngcp scheduler jobs run \"$SCHEDULE\" --location=\"$REGION\"\ngcp run services logs read \"$SERVICE\" --region=\"$REGION\" --limit=20\ngcp scheduler jobs pause \"$SCHEDULE\" --location=\"$REGION\"",
       observe:
-        '`describe` の出力で `timeZone` と `scheduleTime` を確認します。手動実行後、Cloud Run のログに `scheduler_trigger_received` が出ます。手動実行は認証と到着の確認に使い、次回予定時刻は `describe` で確認します。確認後は `pause` で停止します。',
+        '`describe` の出力で `timeZone` と `scheduleTime` を確認します。作成直後に `run` を叩くと初期化前で未試行（`status.code: -1`）のままになることがあるため、数秒空けて実行し、`lastAttemptTime` と Cloud Run ログの `scheduler_trigger_received` を確認します。確認後は `pause` で停止します。',
     },
     {
       title: '7. ラボで作ったリソースを片付ける',
@@ -870,9 +870,10 @@ export const WEEK03_LESSONS: LessonData[] = [
       challenge:
         'テスト導入した初日、いきなり 3 連続の罠にはまった。① `--time-zone` を省略したせいで午前 2 時ではなく日本時間の午前 11 時に起動し昼の繁忙時間と衝突、② Cloud Run ジョブ起動 API にサービスと同じ OIDC トークンを指定して認証エラー（`401` / `403`）、③ 構築手順を飛ばして受け皿の権限やキューができる前に Scheduler を先に作ってしまい、エラーアラートが鳴り止まなくなった。',
       nextBridge: {
-        nextLabel: '第3週ストーリー完了 → 次は第4週（Cloud Build・Logging・Monitoring・リリース検証）へ',
+        nextLessonId: 'w04-p0',
+        nextLabel: '第4週プロローグ：認証基盤 1 枚整理 ＆ Cloud Build・Logging・Monitoring へ',
         teaser:
-          '壊れないデータ公開（GCS＋Firestore）、二重実行しない非同期キュー（Cloud Tasks＋冪等性）、時刻ズレ・認証ミスなしの定期起動（Cloud Scheduler）が 1 本につながりました！第4週では、このシステムを自動ビルド・観測・障害切り分けする Cloud Build・Logging・Monitoring へ進みます。',
+          '壊れないデータ公開（GCS＋Firestore）、二重実行しない非同期キュー（Cloud Tasks＋冪等性）、時刻ズレ・認証ミスなしの定期起動（Cloud Scheduler）が 1 本につながりました。第4週では、まず第1〜3週の認証・ID 基盤を 1 枚で固めたうえで、Cloud Build・Logging・Monitoring・リリース検証へ進みます。',
       },
     },
     visualTypeLabel: '宛先別トークン＆タイムアウト切替図 ＋ Scheduler vs Tasks 対比表',

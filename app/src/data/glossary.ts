@@ -8,6 +8,7 @@ export const GLOSSARY_CATEGORY_LABELS: Record<GlossaryCategoryId, string> = {
   'w01-p4': 'Part 4・予算',
   w02: '第2週・Run/AR',
   w03: '第3週・保管/状態/非同期',
+  w04: '第4週・Build/Log/監視',
   overview: '全体像',
 };
 
@@ -298,16 +299,16 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
   {
     id: 'adc',
     term: 'ADC',
-    subtitle: 'Application Default Credentials',
+    subtitle: 'Application Default Credentials（トークン自動取得）',
     category: 'w01-p2',
-    lessons: ['w01-p2'],
+    lessons: ['w01-p2', 'w04-p0', 'w04-p1'],
     aliases: ['デフォルト認証情報', 'application-default login'],
     summary:
-      'コードに鍵の読み込みを書かなくても、Google Cloud のクライアントライブラリが実行環境に合わせて認証情報を自動探索する仕組み。',
-    analogy: '職場では社員証、自宅では自宅キーを自動でポケットから取り出してくれる仕組み。',
+      '「トークン不要」ではなく、コードに鍵や取得処理を書かなくても Google Cloud クライアントライブラリが実行環境（Cloud Run / Cloud Build のメタデータサーバー、ローカル Mac の `application-default login`）から短命トークンを自動取得して添付する仕組み。',
+    analogy: '職場では社員証、自宅では自宅キーを自動でポケットから取り出してゲートにかざしてくれる仕組み。',
     examPoint:
-      'Cloud Run 上ではメタデータサーバーから実行時 ID の短命トークンを取得し、ローカル Mac では `gcloud auth application-default login` の認証情報を拾う。',
-    relatedIds: ['metadata-server', 'runtime-sa', 'short-lived-token', 'impersonation'],
+      '同じプロジェクト内でもトークン認証自体は毎回行われている。コードを書くアプリ側は ADC が自動取得し、コードを書かない Cloud Scheduler / Cloud Tasks は設定で明示指定する。',
+    relatedIds: ['metadata-server', 'runtime-sa', 'short-lived-token', 'id-vs-oauth-token', 'service-agent-vs-user-sa'],
   },
   {
     id: 'metadata-server',
@@ -368,16 +369,16 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
   {
     id: 'id-vs-oauth-token',
     term: 'ID トークン と OAuth アクセストークン',
-    subtitle: 'ID Token (JWT / aud) vs OAuth 2.0 Access Token',
+    subtitle: 'OIDC ID Token (宛先付き身分証) vs OAuth 2.0 Access Token (Google API 入館証)',
     category: 'w01-p2',
-    lessons: ['w01-p1', 'w01-p2', 'w03-p4'],
-    aliases: ['IDトークン', 'アクセストークン', 'aud', 'JWT', 'OAuth'],
+    lessons: ['w01-p1', 'w01-p2', 'w03-p4', 'w04-p0'],
+    aliases: ['IDトークン', 'アクセストークン', 'aud', 'JWT', 'OAuth', 'OIDC ID トークン'],
     summary:
-      'ID トークンは「誰が・誰宛て（`aud`）に呼んだか」を示す身分証、OAuth アクセストークンは「Google Cloud API を操作する通行証」。',
-    analogy: 'ID トークン＝宛名付きの名刺、OAuth アクセストークン＝施設内の利用チケット。',
+      'OIDC ID トークンは「誰が・どの宛先（`aud`）を呼んだか」を示す宛先付き身分証（自作の非公開 Cloud Run サービス `*.run.app` 向け）。OAuth アクセストークンは Google Cloud の公式 API（`*.googleapis.com`：GCS / Firestore / Cloud Run ジョブ `:run` API 等）を操作するための入館証。',
+    analogy: 'ID トークン＝宛名（`aud`）が書かれた身分証、OAuth アクセストークン＝Google Cloud API 共通窓口の入館証。',
     examPoint:
-      '非公開 Cloud Run の入口認証には ID トークン、Cloud Storage などの Google API 呼び出しには OAuth アクセストークンを使う。',
-    relatedIds: ['run-invoker', 'api', 'short-lived-token'],
+      '宛先が `*.run.app`（自作サービス）なら OIDC ID トークン、`*.googleapis.com`（Google API）なら OAuth アクセストークンと宛先ドメインで一発判定する。',
+    relatedIds: ['run-invoker', 'api', 'short-lived-token', 'adc', 'service-agent-vs-user-sa'],
   },
   {
     id: 'impersonation',
@@ -1091,6 +1092,158 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
       '夏時間のある地域では時刻のスキップや重複も起き得るため、日本の業務は Asia/Tokyo を明示する。また Cloud Run ジョブ起動 API は起動受付をすぐ返すため、20 分かかるジョブでも Scheduler の attempt-deadline を 25 分に延ばす必要はない。',
     relatedIds: ['cloud-scheduler', 'id-vs-oauth-token', 'scheduler-vs-tasks', 'cloud-run-service-vs-job'],
   },
+
+  // 第4週：認証基盤整理・Cloud Build・Cloud Logging・Cloud Monitoring・リリース検証
+  {
+    id: 'service-agent-vs-user-sa',
+    term: 'ユーザー管理 SA と Google 管理サービスエージェント',
+    subtitle: 'User-Managed Service Account vs Google-Managed Service Agent',
+    category: 'w04',
+    lessons: ['w04-p0', 'w04-p1', 'w04-p2'],
+    aliases: ['自作SA', 'ユーザー管理SA', 'サービスエージェント', 'gcp-sa-', 'writerIdentity'],
+    summary:
+      'ユーザー管理 SA（`NAME@PROJECT.iam.gserviceaccount.com`）は自分が作成し、アプリ実行・ビルド・呼び出しの名札として最小権限を割り当てるアカウント。Google 管理サービスエージェント（`service-NUMBER@gcp-sa-<service>.iam.gserviceaccount.com` や `@serverless-robot-prod`）は API 有効化時に Google が自動生成し、イメージ pull やキュー配信・ログシンク転送などの裏方操作を担う主体。',
+    analogy:
+      '自作 SA＝自社で雇って担当業務の鍵だけ渡すスタッフ、サービスエージェント＝ビル管理会社（Google）が設備保守や配送のために自動配置する専属係員。',
+    examPoint:
+      '同一プロジェクト内ではサービスエージェントの基本権限が自動付与されるため意識しにくいが、別プロジェクトの AR pull やログシンク宛先書き込みではサービスエージェント側へ権限を付ける必要がある。',
+    relatedIds: ['service-account', 'cloud-run-service-agent', 'adc', 'id-vs-oauth-token', 'act-as'],
+  },
+  {
+    id: 'cloud-build-yaml-sa',
+    term: 'Cloud Build（cloudbuild.yaml・専用ビルド SA・options.logging）',
+    subtitle: 'Cloud Build Pipeline, Custom Build SA & Logging Behavior',
+    category: 'w04',
+    lessons: ['w04-p0', 'w04-p1'],
+    aliases: ['cloudbuild.yaml', '専用ビルドSA', 'CLOUD_LOGGING_ONLY', 'defaultLogsBucketBehavior', '/workspace'],
+    summary:
+      '`cloudbuild.yaml` に定義した各ステップ（コンテナ）を順番に実行し、作業ディレクトリ `/workspace` を引き継ぎながらテスト・ビルド・Artifact Registry への push を行うマネージド CI。既定 SA に頼らずユーザー管理の専用ビルド SA（`--service-account`）を明示するのが推奨であり、その際は `options.logging: CLOUD_LOGGING_ONLY`（またはユーザー所有ログバケット設定）と `roles/logging.logWriter` の付与が必須。',
+    analogy:
+      '設計図（`cloudbuild.yaml`）に沿って検品・梱包・入庫を自動実行する製造ライン。作業員（専用ビルド SA）には倉庫への入庫権と作業日報の記入権だけを渡し、店舗の金庫の鍵は持たせない。',
+    examPoint:
+      'ビルド全体のタイムアウト既定は 10 分（最大 24 時間）。テストステップをビルドや `images:` より前に置いて失敗時に即停止させ、出力された `@sha256:` ダイジェストを次工程へ渡す。',
+    relatedIds: ['cloud-build', 'artifact-registry', 'tag-vs-digest', 'service-agent-vs-user-sa', 'act-as'],
+  },
+  {
+    id: 'structured-logging',
+    term: '構造化ログ（JSON ログ）とトレース相関',
+    subtitle: 'Structured JSON Logging & Trace Correlation',
+    category: 'w04',
+    lessons: ['w04-p0', 'w04-p2', 'w04-p3', 'w04-p4'],
+    aliases: ['構造化ログ', 'jsonPayload', 'severity', 'X-Cloud-Trace-Context', 'トレース相関'],
+    summary:
+      'アプリが標準出力（`stdout`）へ平文ではなく 1 行の JSON（`severity`・`event`・`message`・`logging.googleapis.com/trace` 等を含む）で書き出すロギング手法。Cloud Logging が自動解析して `jsonPayload` と重要度 `severity` に格納し、さらにトレース ID で入口リクエストログとアプリログを親子で束ねられる。',
+    analogy:
+      'フリーメモ帳に殴り書きする代わりに、日時・重要度・伝票番号・事象の欄が揃った定型伝票で記録することで、あとから 1 秒で絞り込める状態にする工夫。',
+    examPoint:
+      'Cloud Run では専用 SDK で API を直接叩くより `stdout` へ 1 行 JSON を出す方が低レイテンシで確実。トークン・秘密値・生の個人情報は絶対にログへ書かない。',
+    relatedIds: ['request-vs-container-log', 'log-based-metrics', 'release-triage-verification'],
+  },
+  {
+    id: 'request-vs-container-log',
+    term: 'Cloud Run リクエストログ と コンテナログ',
+    subtitle: 'run.googleapis.com/requests vs stdout/stderr Container Logs',
+    category: 'w04',
+    lessons: ['w04-p2', 'w04-p4'],
+    aliases: ['リクエストログ', 'コンテナログ', 'stdout', 'stderr', 'requests'],
+    summary:
+      'Cloud Run が出す 2 層のログ。`run.googleapis.com/requests` は Google の入口プロキシが全 HTTP リクエストに対して自動記録するログ（ステータス・レイテンシ・URL）。`stdout` / `stderr` はアプリコンテナ内部が出力するログ。',
+    analogy:
+      'ビルの受付ゲート通過記録（リクエストログ）と、各部署の室内作業メモ（コンテナログ）。受付ゲートで追い返された来客は室内メモには一切残らない。',
+    examPoint:
+      'HTTP 401 / 403 や 429 が返ったのに `stdout` に何も出ていないときは「入口（Invoker / トークン / `max-instances`）で止まっている」と 10 秒で切り分けられる。',
+    relatedIds: ['structured-logging', 'http-status', 'run-invoker', 'release-triage-verification'],
+  },
+  {
+    id: 'cloud-audit-logs',
+    term: 'Cloud Audit Logs（4 種別と保持期間）',
+    subtitle: 'Admin Activity / System Event / Data Access / Policy Denied',
+    category: 'w04',
+    lessons: ['w04-p0', 'w04-p2'],
+    aliases: ['監査ログ', 'Admin Activity', 'Data Access', 'System Event', 'Policy Denied', '_Required', '_Default'],
+    summary:
+      '「誰が・いつ・どこで・何をしたか」を記録する監査ログ 4 種。① Admin Activity（設定変更）と ② System Event（Google 側自動操作）は常に有効・無効化不可・無料で `_Required` バケットに 400 日保持。③ Data Access（データ読み書き）は BigQuery を除き既定無効で必要なサービスのみ有効化し、④ Policy Denied とともに `_Default` バケット（既定 30 日・1〜3650 日変更可）へ入る。',
+    analogy:
+      '金庫の鍵設定変更（Admin Activity）は常時 400 日無料で自動録画。書類の閲覧履歴（Data Access）は量が多いので必要な部屋だけスイッチを入れて録画する運用。',
+    examPoint:
+      '「Data Access は既定無効（BigQuery 除く）」「`_Required` は 400 日固定・除外不可」「400 日超の保管や改ざん防止は GCS シンク＋保持ポリシーロック」の 3 点が超頻出。',
+    relatedIds: ['log-router-sink', 'structured-logging', 'least-privilege'],
+  },
+  {
+    id: 'log-router-sink',
+    term: 'Log Router・ログシンク・除外フィルタ',
+    subtitle: 'Cloud Logging Log Router, Sinks (writerIdentity) & Exclusions',
+    category: 'w04',
+    lessons: ['w04-p2'],
+    aliases: ['Log Router', 'ログシンク', 'シンク', '除外フィルタ', '集約シンク', 'writerIdentity'],
+    summary:
+      'プロジェクトや組織・フォルダを通過するすべてのログを条件に応じて振り分けるルーター。長期安価・WORM 保管は Cloud Storage シンク、SQL 横断分析は BigQuery シンク、外部 SIEM 連携は Pub/Sub シンクへ流す。不要なログの課金を抑える除外フィルタ（Exclusion）は対象バケット（`_Default` 等）取り込み前に効く（`_Required` は除外不可）。',
+    analogy:
+      '郵便仕分け機（Log Router）。大切な契約書は長期倉庫（GCS）へ、集計用伝票は分析室（BigQuery）へ、不要なチラシは保管棚へ入れる前に除外する。',
+    examPoint:
+      'シンクは作成後の新規ログから転送する（過去ログは遡らない）。宛先への書き込み権限はシンク作成者ではなくシンクの `writerIdentity` へ付与する。',
+    relatedIds: ['cloud-audit-logs', 'cloud-storage', 'pubsub', 'service-agent-vs-user-sa'],
+  },
+  {
+    id: 'cloud-monitoring',
+    term: 'Cloud Monitoring と Golden Signals（p95・メトリクススコープ）',
+    subtitle: 'Metrics, Percentiles & Metrics Scope',
+    category: 'w04',
+    lessons: ['w04-p0', 'w04-p3', 'w04-p4'],
+    aliases: ['Cloud Monitoring', 'メトリクス', 'p95', 'p99', 'パーセンタイル', 'メトリクススコープ', 'Golden Signals'],
+    summary:
+      'リクエスト数（`2xx`/`4xx`/`5xx`）、レイテンシ分布（p50/p95/p99）、稼働インスタンス数、CPU/メモリなどの数値時系列を収集・可視化・アラート通知する監視基盤。複数プロジェクトを 1 つの監視プロジェクトのメトリクススコープへ束ねて横断監視できる。',
+    analogy:
+      '車のスピードメーターや水温計（Monitoring）で異常の兆候を即座に察知し、原因の詳細点検はドライブレコーダーの記録（Logging）で行う分業。',
+    examPoint:
+      '遅延監視は平均値ではなく p95/p99 を見る（一部の極端な遅延が平均で隠れるため）。「メトリクスで検知 → ログで個別原因特定」が鉄則。',
+    relatedIds: ['log-based-metrics', 'alert-uptime-slo', 'structured-logging', 'release-triage-verification'],
+  },
+  {
+    id: 'log-based-metrics',
+    term: 'ログベースメトリクス（カウンター型・分布型・カーディナリティ）',
+    subtitle: 'Log-based Metrics (Counter vs Distribution & Cardinality)',
+    category: 'w04',
+    lessons: ['w04-p3', 'w04-p4'],
+    aliases: ['ログベースメトリクス', 'カウンター型', '分布型', 'カーディナリティ', '高カーディナリティ'],
+    summary:
+      'Cloud Logging を流れるログからフィルタ一致件数（カウンター型）やログ内数値の統計分布（分布型）を自動集計し、Cloud Monitoring のグラフやアラートに使える指標へ変換する機能。作成以降の新規ログから集計される。',
+    analogy:
+      '伝票の束（ログ）から「返品理由コード別の件数」だけを自動カウントする集計カウンター。伝票番号（`request_id`）ごとに別カウンターを作るとカウンター棚が溢れてしまう。',
+    examPoint:
+      'メトリクスラベルに `request_id` や `user_id` のような無数に増える値（高カーディナリティ）を入れると時系列数が爆発して上限到達・課金急増を招く。ラベルは数〜数十種類の値に絞る。',
+    relatedIds: ['cloud-monitoring', 'structured-logging', 'alert-uptime-slo'],
+  },
+  {
+    id: 'alert-uptime-slo',
+    term: 'アラートポリシー・Uptime Check・SLO の入口',
+    subtitle: 'Alerting Policy Duration, Uptime Checks & SLO/Error Budget',
+    category: 'w04',
+    lessons: ['w04-p3'],
+    aliases: ['アラートポリシー', 'Uptime Check', '外形監視', 'SLO', 'エラーバジェット', '持続時間'],
+    summary:
+      'メトリクスがしきい値を一定時間（持続時間 Duration）連続して超えたときに通知チャネル（メール / Slack / Pub/Sub 等）へ通知する仕組みがアラートポリシー。複数リージョンから外部疎通を定期点検するのが Uptime Check。100% ではなく許容エラー枠（エラーバジェット）を定めて運用の優先度を決める目標が SLO（第13週で深掘り）。',
+    analogy:
+      '火災報知器（アラート）は湯気で一瞬反応しただけでは鳴らず、数分煙が続いたら確実に鳴るように調整する。定期的に外から電話して繋がるか確かめるのが Uptime Check。',
+    examPoint:
+      '深夜呼び出しなどの高優先度アラートは CPU 高騰などの原因ではなく、5xx 率急増・遅延悪化・疎通断といった「ユーザー影響の症状」に対して設定する。',
+    relatedIds: ['cloud-monitoring', 'log-based-metrics', 'billing-budget'],
+  },
+  {
+    id: 'release-triage-verification',
+    term: '4 層エラー切り分け と 切り戻し後の復旧観測',
+    subtitle: '4-Layer Error Triage & Post-Rollback Verification',
+    category: 'w04',
+    lessons: ['w04-p0', 'w04-p4'],
+    aliases: ['リリース検証', '障害切り分け', '復旧観測', '止血', '切り戻し確認'],
+    summary:
+      'Cloud Run の障害を ① 入口 401/403（`requests` のみ）、② 実行時権限 403（`stdout` に `PERMISSION_DENIED`）、③ アプリ 500（`revision_name` で新版固有か判定）、④ キャパシティ 429（`instance_count` 上限張り付き）の 4 層で 1 分切り分けする手法。新版起因なら再ビルドせず旧版 100% へ即切り戻し、その後に 5xx 率・直近エラーログ停止・本番 200 疎通の 3 点で復旧を確定する。',
+    analogy:
+      '急病の患者に対し、まず止血（旧版へ切り戻し）してバイタルサイン（メトリクス・ログ・疎通）が安定したのを確認してから、落ち着いて精密検査（コード修正）へ進む救急手順。',
+    examPoint:
+      '`update-traffic` コマンドの成功だけでは復旧完了にならない。トラフィック 0% でも生きている `--tag` URL の扱いや、切り戻しても直らないデータ破損の切り分けまで含めて運用設計する。',
+    relatedIds: ['request-vs-container-log', 'rollback', 'revision-tag', 'cloud-monitoring'],
+  },
 ];
 
 /**
@@ -1112,6 +1265,11 @@ export const LESSON_KEY_TERM_IDS: Record<LessonId, string[]> = {
   'w03-p2': ['firestore-document-model', 'snapshot-pointer-swap', 'atomic-transaction', 'firestore-ttl', 'lease-intent-receipt', 'cloud-storage'],
   'w03-p3': ['cloud-tasks', 'tasks-vs-pubsub', 'at-least-once', 'idempotency', 'task-dedup-vs-idempotency', 'lease-intent-receipt', 'backoff-retry', 'http-status'],
   'w03-p4': ['cloud-scheduler', 'scheduler-vs-tasks', 'scheduler-timezone-token', 'id-vs-oauth-token', 'at-least-once', 'cloud-run-service-vs-job', 'act-as', 'run-invoker'],
+  'w04-p0': ['service-agent-vs-user-sa', 'adc', 'id-vs-oauth-token', 'act-as', 'cloud-build-yaml-sa', 'structured-logging', 'cloud-monitoring', 'release-triage-verification'],
+  'w04-p1': ['cloud-build-yaml-sa', 'cloud-build', 'service-agent-vs-user-sa', 'tag-vs-digest', 'artifact-registry', 'act-as', 'adc'],
+  'w04-p2': ['structured-logging', 'request-vs-container-log', 'cloud-audit-logs', 'log-router-sink', 'service-agent-vs-user-sa', 'http-status'],
+  'w04-p3': ['cloud-monitoring', 'log-based-metrics', 'alert-uptime-slo', 'structured-logging', 'billing-budget'],
+  'w04-p4': ['release-triage-verification', 'request-vs-container-log', 'rollback', 'revision-tag', 'cloud-monitoring', 'log-based-metrics', 'run-invoker', 'runtime-sa'],
 };
 
 export function getGlossaryTermById(id: string): GlossaryTerm | undefined {
