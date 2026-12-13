@@ -11,8 +11,7 @@ export function Week3OverviewMap() {
   return (
     <div className="study-plots">
       <p className="plot-intro">
-        規約のファイルを置くのが Cloud Storage、どの版を公開中かを記録するのが Firestore
-        です。図では本文の版を「世代101」「世代102」と呼びます。
+        午前 1 時 59 分に届いた「依頼 42」が、午前 2 時の規約改訂をまたいでも食い違わない仕組みを 1 枚で追う。本文ファイルは Cloud Storage、どれを公開中かは Firestore で管理し、本文の版をここでは「世代101」「世代102」と呼ぶ。
       </p>
       <Plot
         height={414}
@@ -21,7 +20,7 @@ export function Week3OverviewMap() {
         description={desc}
         caption={
           night
-            ? '時計が起動するのは、索引を作り直して終了するジョブです。先に新しい本文を保存し、検証が済んだら公開版を切り替えます。既にキューに入った依頼42の世代は動きません。'
+            ? 'Cloud Scheduler が起動するのは、索引を作り直して終了するジョブです。先に新しい本文を保存し、検証が済んだら公開版を切り替えます。既にキューに入った依頼42の世代は動きません。'
             : '左列で依頼42を追います。受付はキューへの登録成功を確認して利用者に 202（受付済み）を返します。ワーカーが返す 204（成功、本文なし）の宛先はキューです。右列には公開版・本文・回答が別々に残ります。'
         }
       >
@@ -132,6 +131,9 @@ export function Week3OverviewMap() {
           </>
         )}
       </Plot>
+      <p className="plot-intro">
+        処理の流れが掴めたら、各サービスで「どこに設定を置くと、どの範囲に効くか（親と子の階層）」も 1 枚で確認しておく。
+      </p>
       <Plot
         question="どこで設定を変えると、どこまで効く？"
         height={308}
@@ -182,6 +184,9 @@ export function StorageVersioningViz() {
     published = i === 2;
   return (
     <div className="study-plots">
+      <p className="plot-intro">
+        同じファイル名 <code>manual.json</code> に 30 日版を上書きした瞬間、読み方によって参照先がどう分かれるかを比べる。
+      </p>
       <Plot
         height={317}
         question="30日版を保存した直後、どの矢印が動く？"
@@ -273,6 +278,9 @@ export function FirestorePointerViz() {
   const i = scenario[0];
   return (
     <div className="study-plots">
+      <p className="plot-intro">
+        担当 A（通常改訂 r2）と担当 B（緊急修正 r3）がそれぞれ改訂ごとのファイル一覧（<code>manifest</code>）を Cloud Storage に用意し、同じ公開版 r1 から Firestore の公開ポインタを更新しようとしたとき、直前の読み直し有無で結果がどう変わるかを追う。
+      </p>
       <Plot
         question="遅れて完成した古い原稿を、公開してよい？"
         height={382}
@@ -368,6 +376,9 @@ export function CloudTasksIdempotencyViz() {
   if (retry) rows.push([1, 2, '42 を再配信'], [2, 3, '同じ ID'], [3, 2, '作成済み'], [2, 1, '204']);
   return (
     <div className="study-plots">
+      <p className="plot-intro">
+        キューへの登録は 1 回だけなのに、なぜワーカーへ同じ依頼が 2 回届くのか。保存が終わった直後に応答が失われた場面を時間順にたどる。
+      </p>
       <Plot
         height={468}
         question="保存のあと、応答だけが消えたら？"
@@ -441,9 +452,7 @@ export function SchedulerIntegrationViz() {
   return (
     <div className="study-plots">
       <p className="plot-intro">
-        呼び出しの際に添える認証情報は、Google の起動 API には OAuth
-        アクセストークン、非公開サービスには宛先を指定した OIDC ID
-        トークンを使います。図ではどちらも18分間処理できるように設定済みです。黒い帯は時計が応答を待つ時間、緑の帯は実際の作業時間です。
+        「起動成功」と記録された直後なのに公開版が変わらない理由は、Cloud Scheduler が HTTP 応答を受け取る時点（黒い帯）と、実際の作業時間（緑の帯）がずれるためだ。起動 API（Google API 向けの OAuth 認証）と完了を待つ非公開サービス（宛先指定の OIDC 認証）で、10 分おきの実行がどう重なるかを比べる（どちらも処理は 18 分に設定済み）。
       </p>
       <Plot
         question="10分ごとの呼び出しで、18分の仕事は重なる？"
@@ -458,7 +467,7 @@ export function SchedulerIntegrationViz() {
         }
         caption={
           viaApi
-            ? 'この例ではジョブのタスクの制限時間を既定の10分から25分に延ばしています。起動 API は受付時点で応答するため、時計から見れば最初の依頼は終了済みです。前のジョブがまだ動いていても次を起動できます。'
+            ? 'この例ではジョブのタスクの制限時間を既定の10分から25分に延ばしています。起動 API は受付時点で応答するため、Cloud Scheduler から見れば最初の依頼は終了済みです。前のジョブがまだ動いていても次を起動できます。'
             : '比較用に、サービスが処理完了まで接続を保ち、双方のタイムアウトを20分以上に設定した例です。同じ Scheduler ジョブの通常の定期実行では、前の応答待ちの間は次の呼び出しを始めません。'
         }
       >
