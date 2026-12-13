@@ -13,6 +13,7 @@ from xml.etree import ElementTree
 
 ROOT = Path(__file__).resolve().parents[1]
 ENDPOINT = "http://127.0.0.1:8765"
+DEFAULT_APP_URL = "https://kawadaetal.github.io/gcp-certification-study/"
 MODEL = "GCP-PCA-Card"
 TEMPLATE = "PCA"
 FIELDS = {
@@ -41,56 +42,179 @@ SVG_ELEMENTS = {
 }
 
 FRONT = """<main class="pca">
-<header><span class="category">{{Category}}</span><span class="topic">{{Topic}}</span></header>
-<div class="question">{{Question}}</div>
+<header class="pca-head"><span class="category">{{Category}}</span><span class="topic">{{Topic}}</span></header>
+<section class="block question-block">
+  <div class="label">問題</div>
+  <div class="question">{{Question}}</div>
+</section>
 </main>"""
+
 BACK = """<main class="pca">
-<header><span class="category">{{Category}}</span><span class="topic">{{Topic}}</span></header>
-<div class="answer">{{Answer}}</div>
-<div class="reason">{{Reason}}</div>
-{{#DiagramSVG}}<figure class="diagram">{{DiagramSVG}}</figure>{{/DiagramSVG}}
-{{#FlipPoint}}<aside>{{FlipPoint}}</aside>{{/FlipPoint}}
-<div class="question repeated">{{Question}}</div>
-<div class="reference">{{SourceRef}}</div>
+<header class="pca-head"><span class="category">{{Category}}</span><span class="topic">{{Topic}}</span></header>
+<section class="block question-block back-question">
+  <div class="label">問題</div>
+  <div class="question">{{Question}}</div>
+</section>
+<section class="block answer-block" id="answer">
+  <div class="label">結論</div>
+  <div class="answer">{{Answer}}</div>
+</section>
+<section class="block reason-block">
+  <div class="label">理由・仕組み</div>
+  <div class="reason">{{Reason}}</div>
+</section>
+{{#FlipPoint}}<section class="block flip-block">
+  <div class="label">条件反転・境界ケース</div>
+  <div class="flip">{{FlipPoint}}</div>
+</section>{{/FlipPoint}}
+<footer class="reference">{{SourceRef}}</footer>
 </main>"""
-CSS = """.card {
-    --diagram-surface: #eff6fd; --diagram-outline: #6684a4;
-    --diagram-label: #182230; --diagram-edge: #31567d;
-    margin: 0; background: #fff; color: #182230;
-    font: 18px/1.6 -apple-system, BlinkMacSystemFont, sans-serif;
+
+CSS = """:root {
+    --pca-bg-light: #ffffff;
+    --pca-bg-dark: #151a17;
+    --pca-surface-light: #f6f7f6;
+    --pca-surface-dark: #1f2622;
+    --pca-accent-surface-light: #edf6f0;
+    --pca-accent-surface-dark: #1d3126;
+    --pca-border-light: #dae3dd;
+    --pca-border-dark: #2f3d35;
+    --pca-ink-light: #1b211e;
+    --pca-ink-dark: #edf2ee;
+    --pca-muted-light: #5d645f;
+    --pca-muted-dark: #aeb8b1;
+    --pca-green-light: #136843;
+    --pca-green-dark: #87e3ab;
+    --pca-chip-bg-light: #d2f2de;
+    --pca-chip-bg-dark: #214030;
+    --pca-chip-ink-light: #136843;
+    --pca-chip-ink-dark: #b9f3ce;
+
+    --pca-bg: var(--pca-bg-light);
+    --pca-surface: var(--pca-surface-light);
+    --pca-accent-surface: var(--pca-accent-surface-light);
+    --pca-border: var(--pca-border-light);
+    --pca-ink: var(--pca-ink-light);
+    --pca-muted: var(--pca-muted-light);
+    --pca-green: var(--pca-green-light);
+    --pca-chip-bg: var(--pca-chip-bg-light);
+    --pca-chip-ink: var(--pca-chip-ink-light);
+    color-scheme: light dark;
 }
-.pca { max-width: 38rem; margin: 0 auto; padding: 1rem; text-align: left; }
-.pca header { display: flex; flex-wrap: wrap; gap: .4rem .65rem; align-items: center; }
-.pca .category {
-    padding: .05rem .6rem; border-radius: .7rem;
-    background: #dbeafe; color: #173f85; font-weight: 700;
+@media (prefers-color-scheme: dark) {
+    :root {
+        --pca-bg: var(--pca-bg-dark);
+        --pca-surface: var(--pca-surface-dark);
+        --pca-accent-surface: var(--pca-accent-surface-dark);
+        --pca-border: var(--pca-border-dark);
+        --pca-ink: var(--pca-ink-dark);
+        --pca-muted: var(--pca-muted-dark);
+        --pca-green: var(--pca-green-dark);
+        --pca-chip-bg: var(--pca-chip-bg-dark);
+        --pca-chip-ink: var(--pca-chip-ink-dark);
+    }
 }
-.pca header, .pca .reference { font-size: .8rem; }
-.pca .topic, .pca .reference, .pca .repeated { color: #4a5869; }
-.pca .question, .pca .answer { margin-top: 1rem; font-weight: 700; overflow-wrap: anywhere; }
-.pca .answer { font-size: 1.25em; color: #173f85; }
-.pca .reason, .pca aside { margin-top: .65rem; }
-.pca aside { border-left: .2rem solid #6181ac; padding-left: .65rem; }
-.pca .repeated { border-top: 1px solid #9caab9; padding-top: .7rem; font-size: .85em; font-weight: 400; }
-.pca .reference { margin-top: .45rem; overflow-wrap: anywhere; }
-.pca .diagram { margin: .9rem 0; }
-.pca .diagram svg { display: block; width: 100%; max-width: 25rem; height: auto; }
-.pca .diagram .pca-node { fill: var(--diagram-surface); stroke: var(--diagram-outline); }
-.pca .diagram .pca-label, .pca .diagram .pca-edge { text-anchor: middle; }
-.pca .diagram .pca-label { fill: var(--diagram-label); font-size: 17px; font-weight: 650; }
-.pca .diagram .pca-edge { fill: var(--diagram-edge); font-size: 16px; }
-.pca .diagram .pca-flow { fill: none; stroke: var(--diagram-edge); stroke-width: 2; }
 .card.nightMode, .nightMode .card {
-    background: #141922; color: #edf2f9;
-    --diagram-surface: #263750; --diagram-outline: #7396bf;
-    --diagram-label: #edf2f9; --diagram-edge: #b3d3fc;
+    --pca-bg: var(--pca-bg-dark);
+    --pca-surface: var(--pca-surface-dark);
+    --pca-accent-surface: var(--pca-accent-surface-dark);
+    --pca-border: var(--pca-border-dark);
+    --pca-ink: var(--pca-ink-dark);
+    --pca-muted: var(--pca-muted-dark);
+    --pca-green: var(--pca-green-dark);
+    --pca-chip-bg: var(--pca-chip-bg-dark);
+    --pca-chip-ink: var(--pca-chip-ink-dark);
 }
-.nightMode .pca .category { background: #294772; color: #eff6ff; }
-.nightMode .pca .answer { color: #a9cdff; }
-.nightMode .pca .topic, .nightMode .pca .reference, .nightMode .pca .repeated { color: #bac8da; }
-@media (prefers-reduced-motion: no-preference) {
-    .pca .diagram .pca-flow { animation: pca-reveal-flow 650ms ease-out 1; }
-    @keyframes pca-reveal-flow { from { opacity: .3; } to { opacity: 1; } }
+.card {
+    margin: 0;
+    background: var(--pca-bg);
+    color: var(--pca-ink);
+    font: 17px/1.72 -apple-system, BlinkMacSystemFont, "Helvetica Neue", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+}
+.pca {
+    max-width: 40rem;
+    margin: 0 auto;
+    padding: 1.1rem 1rem 1.4rem;
+    text-align: left;
+    display: grid;
+    gap: .85rem;
+}
+.pca-head {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .4rem .65rem;
+    align-items: center;
+    font-size: .82rem;
+}
+.pca .category {
+    padding: .12rem .6rem;
+    border-radius: .4rem;
+    background: var(--pca-chip-bg);
+    color: var(--pca-chip-ink);
+    font-weight: 650;
+}
+.pca .topic {
+    color: var(--pca-muted);
+    font-weight: 500;
+}
+.pca .block {
+    padding: .85rem 1rem;
+    border-radius: .75rem;
+    border: 1px solid var(--pca-border);
+    background: var(--pca-bg);
+    overflow-wrap: anywhere;
+}
+.pca .label {
+    font-size: .78rem;
+    font-weight: 650;
+    color: var(--pca-muted);
+    margin-bottom: .35rem;
+}
+.pca .question-block {
+    background: var(--pca-surface);
+}
+.pca .question {
+    font-weight: 650;
+    font-size: 1.03em;
+    line-height: 1.68;
+}
+.pca .back-question .question {
+    font-weight: 500;
+    font-size: .95em;
+    color: var(--pca-ink);
+}
+.pca .answer-block {
+    background: var(--pca-accent-surface);
+    border-color: var(--pca-border);
+}
+.pca .answer-block .label {
+    color: var(--pca-green);
+}
+.pca .answer {
+    font-size: 1.06em;
+    font-weight: 650;
+    color: var(--pca-green);
+    line-height: 1.68;
+}
+.pca .reason,
+.pca .flip {
+    font-size: .96em;
+    line-height: 1.75;
+}
+.pca .flip-block {
+    background: var(--pca-surface);
+}
+.pca .reference {
+    font-size: .84rem;
+    color: var(--pca-muted);
+    padding-top: .2rem;
+    overflow-wrap: anywhere;
+}
+.pca .reference a {
+    color: var(--pca-green);
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 3px;
 }
 """
 
@@ -103,6 +227,18 @@ def anki(action, **params):
     if reply["error"] is not None:
         raise RuntimeError(f"{action}: {reply['error']}")
     return reply["result"]
+
+
+def format_source_ref(raw_ref, app_url):
+    ref = raw_ref.strip()
+    match = re.fullmatch(r"app/#(w[0-9]{2}-p[0-9]+)(/[0-9]+)?", ref)
+    if match and app_url:
+        unit_id = match.group(1)
+        tab = match.group(2) or "/0"
+        base = app_url.rstrip("/") + "/"
+        href = f"{base}#{unit_id}{tab}"
+        return f'<a href="{escape(href, quote=True)}">Web アプリで図解・解説を見る（{escape(unit_id)}）</a>'
+    return escape(ref, quote=False)
 
 
 def load_cards(cards_dir):
@@ -193,7 +329,7 @@ def existing_notes():
     return notes
 
 
-def sync(cards, deck):
+def sync(cards, deck, app_url):
     ensure_model()
     existing = existing_notes()
     if deck not in anki("deckNames"):
@@ -202,8 +338,9 @@ def sync(cards, deck):
     for card_id, card in cards.items():
         fields = {
             field: escape(card.get(key, ""), quote=False).replace("\n", "<br>")
-            for field, key in FIELDS.items() if field != "DiagramSVG"
+            for field, key in FIELDS.items() if field not in ("DiagramSVG", "SourceRef")
         }
+        fields["SourceRef"] = format_source_ref(card.get("source_ref", ""), app_url)
         fields["DiagramSVG"] = card.get("diagram_svg", "")
         tags = set(card["tags"])
         note = existing.get(card_id)
@@ -233,6 +370,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--deck", default="GCP::PCA", help="destination for new notes")
     parser.add_argument("--cards-dir", type=Path, default=ROOT / "anki/cards")
+    parser.add_argument("--app-url", default=DEFAULT_APP_URL, help="base URL for Study Light diagram links")
     parser.add_argument("--dry-run", action="store_true", help="validate sources without contacting Anki")
     parser.add_argument("--ankiweb-sync", action="store_true", help="sync AnkiWeb after importing")
     args = parser.parse_args()
@@ -245,9 +383,9 @@ def main():
         if args.dry_run:
             print(f"Dry run: {len(cards)} cards validated for {args.deck}.")
             for card in cards.values():
-                print(f"  {card['id']}  {card['category']}  {card['topic']}")
+                print(f"  {card['id']}  {card['category']}  {card['topic']}  -> {card['source_ref']}")
             return 0
-        counts = sync(cards, args.deck)
+        counts = sync(cards, args.deck, args.app_url)
         print(f"{args.deck}: {counts['added']} added, {counts['matched']} matched, {counts['updated']} updated.")
         if args.ankiweb_sync:
             anki("sync")

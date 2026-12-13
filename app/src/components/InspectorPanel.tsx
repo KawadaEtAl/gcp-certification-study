@@ -208,24 +208,28 @@ export function InspectorPanel({
           tabIndex={activeTab === 'deepdive' ? 0 : undefined}
         >
           <div className="tabpanel-inner">
-            <p className="panel-kicker">思考のチャート</p>
-            <h2 className="panel-title">迷わず切り分ける 3 ステップ</h2>
+            {!!lesson.thinkingChart?.length && (
+              <>
+                <p className="panel-kicker">思考のチャート</p>
+                <h2 className="panel-title">迷わず切り分ける 3 ステップ</h2>
 
-            <ol className="chart-steps" role="list">
-              {lesson.thinkingChart.map((step, idx) => (
-                <li key={step.label} className="chart-step">
-                  <span className="chart-step-index" aria-hidden="true">
-                    {String(idx + 1).padStart(2, '0')}
-                  </span>
-                  <div>
-                    <strong>{step.label}</strong>
-                    <span>
-                      <RichText text={step.detail} />
-                    </span>
-                  </div>
-                </li>
-              ))}
-            </ol>
+                <ol className="chart-steps" role="list">
+                  {lesson.thinkingChart.map((step, idx) => (
+                    <li key={step.label} className="chart-step">
+                      <span className="chart-step-index" aria-hidden="true">
+                        {String(idx + 1).padStart(2, '0')}
+                      </span>
+                      <div>
+                        <strong>{step.label}</strong>
+                        <span>
+                          <RichText text={step.detail} />
+                        </span>
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+              </>
+            )}
 
             {lesson.deepDiveParagraphs.map((section) => (
               <div key={section.heading} className="prose-block">
@@ -299,15 +303,17 @@ export function InspectorPanel({
               )}
             </div>
 
-            <div className="flip-box">
-              <strong className="flip-title">
-                <Sparkles size={14} aria-hidden="true" />
-                条件が変わったら
-              </strong>
-              <div>
-                <RichText text={lesson.flipCondition} />
+            {lesson.flipCondition && (
+              <div className="flip-box">
+                <strong className="flip-title">
+                  <Sparkles size={14} aria-hidden="true" />
+                  条件が変わったら
+                </strong>
+                <div>
+                  <RichText text={lesson.flipCondition} />
+                </div>
               </div>
-            </div>
+            )}
 
             {lesson.story.nextBridge && (
               <section className="next-story-card" aria-label="次のストーリー">

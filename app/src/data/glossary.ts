@@ -106,10 +106,10 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     lessons: ['w01-p1', 'w01-p2', 'w03-p3', 'w03-p4'],
     aliases: ['200', '401', '403', 'Permission Denied', '認可エラー'],
     summary:
-      'Web リクエストの結果を伝える 3 桁の番号。`200`＝成功、`202`＝処理の受付（完了は非同期）、`401`＝認証エラー（誰かわからない）、`403`＝認可エラー（身元はわかったが権限がない）。`404`＝対象が見つからない、`409`＝現在の状態と競合（同名の二重登録など）、`429`＝要求が多すぎる、`500`＝サーバー内部エラー、`503`＝一時的に利用できない（過負荷など）。',
-    analogy: '`401`＝「社員証を見せてください」、`403`＝「社員証は確認できたが、この部屋には入れません」。',
+      'HTTP の応答番号。200 は成功、202 は受付、204 は成功で本文なし。400 は不正な要求、401 は認証が必要、403 はアクセス拒否、404 は見つからない、409 は競合、412 は前提条件の不一致、429 は要求過多、500 は内部エラー、503 は一時的な利用不能を示します。',
+    analogy: '同じ拒否でも、受付が入館を断った場合と、入館後に書庫の管理者が閲覧を断った場合があります。',
     examPoint:
-      'Cloud Run の入口で 403 なら Invoker 不足、入口は通過したのに裏で 403 なら実行時 SA のデータ権限不足と切り分ける。',
+      '403 だけでは認証の成否や拒否した場所を特定できません。呼び出し側、URL、拒否したサービスの記録を照合します。',
     relatedIds: ['run-invoker', 'runtime-sa', 'control-data-plane'],
   },
   {
@@ -909,7 +909,7 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     analogy:
       '展示室のパネルを営業中に 1 枚ずつ貼り替えるのではなく、別室で新展示を丸ごと組み上げて検品し、開館前に案内板の矢印（ポインタ）だけを一瞬で新室へ切り替える運用。',
     examPoint:
-      '読み込み途中の中途半端なデータ参照を防ぎ、異常時はポインタを旧版へ戻すだけで再生成なしに復旧できる。さらにアプリ側も新スナップショットを完全ロード＆検証してから差し替え、失敗時は旧版を維持する。',
+      '公開先を戻すには、旧版一式が残り、読み手がその版を扱えることが前提です。受付時に版を固定した依頼には、その版を使います。',
     relatedIds: ['object-versioning', 'firestore-document-model', 'rollback'],
   },
   {
@@ -1014,7 +1014,7 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     analogy:
       'エレベーターの「5 階」ボタンを 3 回押しても、エレベーターが 5 階に 3 回止まるわけではなく 1 回だけ止まる仕組み。',
     examPoint:
-      'At-Least-Once 配信の Cloud Tasks や Cloud Scheduler を安全に運用するための必須条件。依頼ごとに一意に決まる ID をキーにして、Firestore で処理済み状態を管理することで実現する。',
+      '保存だけなら依頼IDごとの条件付き新規作成が使えます。外部通知は送信先での重複排除や結果の照合も必要です。',
     relatedIds: ['at-least-once', 'task-dedup-vs-idempotency', 'lease-intent-receipt', 'atomic-transaction'],
   },
   {
@@ -1029,7 +1029,7 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     analogy:
       '受付窓口で「同じ番号の依頼書を 2 枚受け取らない」チェック（タスク名の重複チェック）だけでは、配達員が応答確認できず同じ 1 枚を 2 回届けたときの重複作業は防げない。作業室側の台帳照合（ワーカー冪等性）が必須。',
     examPoint:
-      '試験・実務ともに超頻出の誤解ポイント。「タスク名固定＝二重処理ゼロ」ではない。タスク名でキューへの二重登録を抑えつつ、ワーカー＋Firestore で実行・外部配信の冪等性を担保する二段構えにする。',
+      '登録時はタスク名、配信後は業務上の依頼IDで重複を扱います。外部に送った結果は、その宛先でも同じIDを照合できるか確認します。',
     relatedIds: ['idempotency', 'at-least-once', 'cloud-tasks', 'lease-intent-receipt'],
   },
   {
@@ -1093,6 +1093,83 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     relatedIds: ['cloud-scheduler', 'id-vs-oauth-token', 'scheduler-vs-tasks', 'cloud-run-service-vs-job'],
   },
 
+  // 第4週の一段下の基礎語（OS・HTTP・統計・運用現場）
+  {
+    id: 'stdout-stderr',
+    term: '標準出力（stdout）と 標準エラー出力（stderr）',
+    subtitle: 'Standard Output & Standard Error (OS Output Streams)',
+    category: 'basics',
+    lessons: ['w04-p2', 'w04-p4'],
+    aliases: ['stdout', 'stderr', '標準出力', '標準エラー出力', 'リダイレクト'],
+    summary:
+      'プログラムが外へ文字を書き出すために OS が最初から用意している 2 本の出口パイプ。ターミナルで `echo "Hello"` を実行すると画面に表示され、`echo "Hello" > hoge.txt` のように `>` を付けるとファイルへ向き先を付け替えられる（リダイレクト）。何も指定しないときの通常の出口が 1 番（`stdout`）、診断用の出口が 2 番（`stderr`）。Cloud Run のコンテナには物理モニターがない代わりに、この 2 本の出口パイプがそのまま Cloud Logging の回収口に直結している。',
+    analogy:
+      'パソコン上の実験で「画面に出る通常の結果（`stdout`）」と「診断メッセージ（`stderr`）」が、工場のコンテナでは自動的に中央の記録ボックス（Cloud Logging）へ吸い上げられる仕組み。',
+    examPoint:
+      'Cloud Run でアプリが `print()` などで 1 行 JSON を `stdout` へ書くだけで低レイテンシに構造化ログが残るのは、基盤がこの出口パイプを非同期に自動回収しているため。',
+    relatedIds: ['request-vs-container-log', 'structured-logging', 'exit-code'],
+  },
+  {
+    id: 'exit-code',
+    term: '終了コード（Exit Code：`0` と `0` 以外）',
+    subtitle: 'Process Exit Status (0 = Success, Non-zero = Failure)',
+    category: 'basics',
+    lessons: ['w02-p1', 'w04-p1'],
+    aliases: ['終了コード', 'exit 0', 'exit 1', '非ゼロ終了', 'ステータスコード'],
+    summary:
+      'プログラムやコマンドが実行を終えるとき、呼び出し元の OS に必ず返す 0〜255 の小さな整数。Unix / Linux 共通の約束として「`0`＝正常に完了」「`1` など `0` 以外（非ゼロ）＝異常・失敗」を表す。ターミナルでは直前のコマンドの結果を `echo $?` で確認できる。',
+    analogy:
+      '作業が終わった担当者が、結果の長い報告書とは別に「完了（0）」か「異常あり（1）」の札を 1 枚だけ監督へ返す約束。',
+    examPoint:
+      '通常の直列ビルドではテストが非ゼロで終了すれば後続は止まります。表示された文字と終了コードは独立しています。並列実行や失敗を許す設定は別途確認します。',
+    relatedIds: ['cloud-build-yaml-sa', 'cloud-run-service-vs-job', 'stdout-stderr'],
+  },
+  {
+    id: 'http-header-proxy',
+    term: 'HTTP ヘッダー／ボディ と 入口プロキシ',
+    subtitle: 'HTTP Request Envelope & Reverse Proxy Layer',
+    category: 'basics',
+    lessons: ['w01-p1', 'w04-p0', 'w04-p2', 'w04-p4'],
+    aliases: ['HTTPヘッダー', 'プロキシ', '入口プロキシ', 'Authorization', 'X-Cloud-Trace-Context'],
+    summary:
+      'HTTP 通信は「封筒の表書き（ヘッダー：宛先・認証トークン `Authorization: Bearer ...`・受付番号 `X-Cloud-Trace-Context` 等）」と「中身（ボディ：検索文や JSON データ）」に分かれている。また Cloud Run では、クライアントからの通信は直接コンテナに届かず、手前に Google 管理の「受付サーバー（入口プロキシ）」が立って認証や同時実行枠を先にチェックする。',
+    analogy:
+      '会社宛ての封筒（HTTP）が社員の机（コンテナ）へ届く前に、1 階の受付窓口（プロキシ）が封筒の表の入館証（認証ヘッダー）を確認し、受付番号（トレース ID）のシールを貼ってから中へ通す流れ。',
+    examPoint:
+      '入口で拒否されるとアプリはその要求を記録できません。アプリに届き、トレースIDを取得できたら、所定の形式で記録して入口のログに関連付けます。',
+    relatedIds: ['request-vs-container-log', 'structured-logging', 'http-status', 'run-invoker'],
+  },
+  {
+    id: 'percentile-cardinality',
+    term: 'パーセンタイル（p95）と カーディナリティ（系列の本数）',
+    subtitle: 'Tail Latency Percentiles & Metric Cardinality',
+    category: 'basics',
+    lessons: ['w04-p3'],
+    aliases: ['パーセンタイル', 'p50', 'p95', 'p99', 'カーディナリティ', '時系列', 'テール遅延'],
+    summary:
+      '速い順に並べ、どの割合がその時間以下かを見る値です。ここでは件数×0.95を切り上げた順位が p95。100件なら95番目です。監視では分布から推定することもあります。カーディナリティは値の種類の多さで、ラベルの組み合わせが増えると時系列も増えます。',
+    analogy:
+      '100人中95人がすぐ案内されても、残りの5人は長く待ったかもしれません。',
+    examPoint:
+      '遅い5件が p95 に表れないことがあります。必要に応じて p99 や目標時間を超えた件数も確認します。',
+    relatedIds: ['cloud-monitoring', 'log-based-metrics'],
+  },
+  {
+    id: 'worm-siem',
+    term: 'WORM（改ざん不可保管）と SIEM（統合セキュリティ監視）',
+    subtitle: 'Write-Once-Read-Many & Security Information and Event Management',
+    category: 'basics',
+    lessons: ['w04-p2'],
+    aliases: ['WORM', 'SIEM', '保持ポリシーロック', 'Splunk', 'Datadog'],
+    summary:
+      'WORM（Write Once Read Many＝1 度書いたら何度でも読めるが書き換え・削除不可）は、金融・医療などの監査で「たとえ社内の強い管理者であっても、指定年数が経つまで記録を消せない状態」を保証する仕組み（GCS の保持ポリシーロックで実現）。SIEM（シーム）は、クラウド・社内 PC・ネットワーク機器など全社のログを 1 か所に集め、不審な操作を即座に検知する統合セキュリティ監視ツール（Splunk や Datadog 等）。',
+    analogy:
+      'WORM は「一度入れて鍵を壊したタイムロック金庫」、SIEM は「会社中の防犯カメラとドアセンサーの警報が 1 つの警備室モニターへ集まる仕組み」。',
+    examPoint:
+      'Cloud Storage に転送しただけでは保護されません。保持ポリシーとロックを検討します。外部監視には Pub/Sub と購読側の連携を用意します。',
+    relatedIds: ['log-router-sink', 'cloud-audit-logs', 'pubsub', 'cloud-storage'],
+  },
+
   // 第4週：認証基盤整理・Cloud Build・Cloud Logging・Cloud Monitoring・リリース検証
   {
     id: 'service-agent-vs-user-sa',
@@ -1117,11 +1194,11 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     lessons: ['w04-p0', 'w04-p1'],
     aliases: ['cloudbuild.yaml', '専用ビルドSA', 'CLOUD_LOGGING_ONLY', 'defaultLogsBucketBehavior', '/workspace'],
     summary:
-      '`cloudbuild.yaml` に定義した各ステップ（コンテナ）を順番に実行し、作業ディレクトリ `/workspace` を引き継ぎながらテスト・ビルド・Artifact Registry への push を行うマネージド CI。既定 SA に頼らずユーザー管理の専用ビルド SA（`--service-account`）を明示するのが推奨であり、その際は `options.logging: CLOUD_LOGGING_ONLY`（またはユーザー所有ログバケット設定）と `roles/logging.logWriter` の付与が必須。',
+      'Cloud Build は設定に従ってステップを実行し、同一ビルド内では /workspace を共有します。専用ビルド SA にはソースの読取と成果物の保存に必要な権限を与えます。ログを Cloud Logging だけに送るなら CLOUD_LOGGING_ONLY と roles/logging.logWriter を使います。',
     analogy:
       '設計図（`cloudbuild.yaml`）に沿って検品・梱包・入庫を自動実行する製造ライン。作業員（専用ビルド SA）には倉庫への入庫権と作業日報の記入権だけを渡し、店舗の金庫の鍵は持たせない。',
     examPoint:
-      'ビルド全体のタイムアウト既定は 10 分（最大 24 時間）。テストステップをビルドや `images:` より前に置いて失敗時に即停止させ、出力された `@sha256:` ダイジェストを次工程へ渡す。',
+      '検査の失敗を許さない直列実行にし、成功後に保存したイメージのダイジェストを次工程に渡します。',
     relatedIds: ['cloud-build', 'artifact-registry', 'tag-vs-digest', 'service-agent-vs-user-sa', 'act-as'],
   },
   {
@@ -1136,7 +1213,7 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     analogy:
       'フリーメモ帳に殴り書きする代わりに、日時・重要度・伝票番号・事象の欄が揃った定型伝票で記録することで、あとから 1 秒で絞り込める状態にする工夫。',
     examPoint:
-      'Cloud Run では専用 SDK で API を直接叩くより `stdout` へ 1 行 JSON を出す方が低レイテンシで確実。トークン・秘密値・生の個人情報は絶対にログへ書かない。',
+      '秘密値を含めず、JSON に event などの項目を残します。文字列として一行に収まっていても、JSON として正しい形式でなければ項目で検索できません。',
     relatedIds: ['request-vs-container-log', 'log-based-metrics', 'release-triage-verification'],
   },
   {
@@ -1147,11 +1224,11 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     lessons: ['w04-p2', 'w04-p4'],
     aliases: ['リクエストログ', 'コンテナログ', 'stdout', 'stderr', 'requests'],
     summary:
-      'Cloud Run が出す 2 層のログ。`run.googleapis.com/requests` は Google の入口プロキシが全 HTTP リクエストに対して自動記録するログ（ステータス・レイテンシ・URL）。`stdout` / `stderr` はアプリコンテナ内部が出力するログ。',
+      'Cloud Run の requests は HTTP 要求についての自動記録です。stdout と stderr にはコンテナ内のプログラムが書き出した内容が残ります。',
     analogy:
       'ビルの受付ゲート通過記録（リクエストログ）と、各部署の室内作業メモ（コンテナログ）。受付ゲートで追い返された来客は室内メモには一切残らない。',
     examPoint:
-      'HTTP 401 / 403 や 429 が返ったのに `stdout` に何も出ていないときは「入口（Invoker / トークン / `max-instances`）で止まっている」と 10 秒で切り分けられる。',
+      'アプリログが空でも未到達とは限りません。検索条件、除外、到着遅延、アプリでの出力有無も調べます。',
     relatedIds: ['structured-logging', 'http-status', 'run-invoker', 'release-triage-verification'],
   },
   {
@@ -1237,7 +1314,7 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     lessons: ['w04-p0', 'w04-p4'],
     aliases: ['リリース検証', '障害切り分け', '復旧観測', '止血', '切り戻し確認'],
     summary:
-      'Cloud Run の障害を ① 入口 401/403（`requests` のみ）、② 実行時権限 403（`stdout` に `PERMISSION_DENIED`）、③ アプリ 500（`revision_name` で新版固有か判定）、④ キャパシティ 429（`instance_count` 上限張り付き）の 4 層で 1 分切り分けする手法。新版起因なら再ビルドせず旧版 100% へ即切り戻し、その後に 5xx 率・直近エラーログ停止・本番 200 疎通の 3 点で復旧を確定する。',
+      '呼び出し側の結果とリクエストログ、アプリ内の処理、下流の応答や処理能力を照合します。安全に戻せる旧版へ配分を変更した後は、反映後の新規要求と既に始まっていた処理を区別します。',
     analogy:
       '急病の患者に対し、まず止血（旧版へ切り戻し）してバイタルサイン（メトリクス・ログ・疎通）が安定したのを確認してから、落ち着いて精密検査（コード修正）へ進む救急手順。',
     examPoint:
@@ -1265,11 +1342,11 @@ export const LESSON_KEY_TERM_IDS: Record<LessonId, string[]> = {
   'w03-p2': ['firestore-document-model', 'snapshot-pointer-swap', 'atomic-transaction', 'firestore-ttl', 'lease-intent-receipt', 'cloud-storage'],
   'w03-p3': ['cloud-tasks', 'tasks-vs-pubsub', 'at-least-once', 'idempotency', 'task-dedup-vs-idempotency', 'lease-intent-receipt', 'backoff-retry', 'http-status'],
   'w03-p4': ['cloud-scheduler', 'scheduler-vs-tasks', 'scheduler-timezone-token', 'id-vs-oauth-token', 'at-least-once', 'cloud-run-service-vs-job', 'act-as', 'run-invoker'],
-  'w04-p0': ['service-agent-vs-user-sa', 'adc', 'id-vs-oauth-token', 'act-as', 'cloud-build-yaml-sa', 'structured-logging', 'cloud-monitoring', 'release-triage-verification'],
-  'w04-p1': ['cloud-build-yaml-sa', 'cloud-build', 'service-agent-vs-user-sa', 'tag-vs-digest', 'artifact-registry', 'act-as', 'adc'],
-  'w04-p2': ['structured-logging', 'request-vs-container-log', 'cloud-audit-logs', 'log-router-sink', 'service-agent-vs-user-sa', 'http-status'],
-  'w04-p3': ['cloud-monitoring', 'log-based-metrics', 'alert-uptime-slo', 'structured-logging', 'billing-budget'],
-  'w04-p4': ['release-triage-verification', 'request-vs-container-log', 'rollback', 'revision-tag', 'cloud-monitoring', 'log-based-metrics', 'run-invoker', 'runtime-sa'],
+  'w04-p0': ['service-agent-vs-user-sa', 'http-header-proxy', 'adc', 'id-vs-oauth-token', 'act-as', 'cloud-build-yaml-sa', 'structured-logging', 'cloud-monitoring'],
+  'w04-p1': ['exit-code', 'cloud-build-yaml-sa', 'cloud-build', 'service-agent-vs-user-sa', 'tag-vs-digest', 'artifact-registry', 'act-as'],
+  'w04-p2': ['stdout-stderr', 'http-header-proxy', 'structured-logging', 'request-vs-container-log', 'cloud-audit-logs', 'log-router-sink', 'worm-siem'],
+  'w04-p3': ['percentile-cardinality', 'cloud-monitoring', 'log-based-metrics', 'alert-uptime-slo', 'structured-logging'],
+  'w04-p4': ['release-triage-verification', 'stdout-stderr', 'http-header-proxy', 'request-vs-container-log', 'rollback', 'revision-tag', 'cloud-monitoring'],
 };
 
 export function getGlossaryTermById(id: string): GlossaryTerm | undefined {

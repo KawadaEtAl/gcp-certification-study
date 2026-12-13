@@ -159,6 +159,9 @@
 :where(.study-light) .units a[aria-current] {
   color: var(--ink);
 }
+:where(.study-light) .layout:has(.study-plots) :is(.units a, .diagram-story summary span) {
+  text-wrap: balance;
+}
 :where(.study-light) .num,
 :where(.study-light) .stages button span {
   display: inline-grid;

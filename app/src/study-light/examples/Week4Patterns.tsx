@@ -1,552 +1,509 @@
 import { useState } from 'react';
-import { ArrowRight } from 'lucide-react';
-import { LESSON_KEY_TERM_IDS } from '../../data/glossary';
-import { AUTH_FOUNDATION_FILL_ITEMS, WEEK04_LESSONS } from '../../data/week04';
-import {
-  Analogy,
-  Art,
-  ChoiceGroup,
-  CodeBlock,
-  Comparison,
-  Disclosure,
-  FillInBlankQuiz,
-  GuidedText,
-  IdentityFlowList,
-  Insight,
-  SemanticTable,
-  StageStrip,
-  TermLink,
-  type ArtName,
-  type Step,
-} from '../ui';
-
-type Scope = {
-  owner: '自分管理' | 'Google 管理';
-  art: ArtName;
-  title: string;
-  role: string;
-};
-type Relation = { from: string; to: string; action: string };
-type Scenario = { label: string; steps: Step[]; title: string; detail: string };
-
-const byId = (id: string) => WEEK04_LESSONS.find((l) => l.id === id);
-
-function ScopeMap({
-  label,
-  scopes,
-  relations,
-}: {
-  label: string;
-  scopes: Scope[];
-  relations: Relation[];
-}) {
-  return (
-    <section aria-label={label} className="week3-scope-map">
-      <ul className="week3-scopes" role="list">
-        {scopes.map(({ title, owner, art, role }) => (
-          <li className="week3-scope" key={title} data-owner={owner}>
-            <Art name={art} />
-            <div>
-              <span className="week3-owner">{owner}</span>
-              <h3>{title}</h3>
-              <p>
-                <GuidedText text={role} links={false} />
-              </p>
-            </div>
-          </li>
-        ))}
-      </ul>
-      <ul className="week3-relations" role="list" aria-label="サービス間の連携">
-        {relations.map(({ from, to, action }) => (
-          <li key={from + to + action}>
-            <span>{from}</span>
-            <ArrowRight size={16} aria-label="から" role="img" />
-            <span>{to}</span>
-            <strong>
-              <GuidedText text={action} links={false} />
-            </strong>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
-function ScenarioDiagram({
-  label,
-  scenarios,
-  initial = 0,
-}: {
-  label: string;
-  scenarios: Scenario[];
-  initial?: number;
-}) {
-  const [selected, select] = useState(initial);
-  const scenario = scenarios[selected];
-  return (
-    <>
-      <ChoiceGroup label={label} choices={scenarios.map((entry) => entry.label)} value={selected} onChange={select} />
-      <StageStrip label={scenario.label} steps={scenario.steps} />
-      <Insight title={<GuidedText text={scenario.title} links={false} />}>
-        <GuidedText text={scenario.detail} />
-      </Insight>
-    </>
-  );
-}
-
-const w4Scopes: Scope[] = [
-  {
-    owner: 'Google 管理',
-    art: 'build',
-    title: 'Cloud Build（CI パイプライン）',
-    role: '専用ビルド SA でテスト・Docker ビルドを実行し、Artifact Registry へ登録する',
-  },
-  {
-    owner: 'Google 管理',
-    art: 'registry',
-    title: 'Artifact Registry（イメージ倉庫）',
-    role: '不変の `@sha256:` ダイジェストでコンテナイメージを保管する',
-  },
-  {
-    owner: '自分管理',
-    art: 'server',
-    title: 'Cloud Run（0% タグ検証・段階配信）',
-    role: '実行時 SA で稼働し、構造化 JSON ログを `stdout` へ出力。異常時は旧版へ即切り戻す',
-  },
-  {
-    owner: 'Google 管理',
-    art: 'metrics',
-    title: 'Cloud Logging ／ Cloud Monitoring',
-    role: 'メトリクスで症状（5xx 率・p95）を検知し、ログ（`requests`・`stdout`・監査）で原因を特定する',
-  },
-];
-
-const w4Relations: Relation[] = [
-  { from: 'ソースコード', to: 'Cloud Build', action: 'テスト通過後にイメージをビルドする' },
-  { from: 'Cloud Build', to: 'Artifact Registry', action: '専用ビルド SA が OAuth（ADC 自動）で push し `@sha256` を確定' },
-  { from: 'Cloud Run', to: 'Artifact Registry', action: 'Cloud Run サービスエージェントが起動前にイメージを pull' },
-  { from: 'Cloud Run', to: 'Cloud Logging / Monitoring', action: '入口ログ・構造化 `stdout`・システムメトリクスを自動収集' },
-  { from: '運用者', to: 'Cloud Run', action: '異常検知時は旧リビジョン 100% へ切り戻し、3 点観測で復旧確認' },
-];
-
-const w4Hierarchies = [
-  {
-    title: 'Cloud Build',
-    path: 'プロジェクト ＞ ロケーション ＞ トリガー ／ ビルド実行 ＞ ステップ',
-    change: '同一ビルド内のステップは `/workspace` を共有。専用 SA 指定時は `options.logging` を明示する',
-  },
-  {
-    title: 'Cloud Logging',
-    path: 'プロジェクト ＞ Log Router（シンク・除外）＞ ログバケット ＞ ログエントリ',
-    change: '`_Required` は 400 日固定・無料・除外不可。`_Default` は既定 30 日（1〜3650 日変更可）',
-  },
-  {
-    title: 'Cloud Monitoring',
-    path: 'メトリクススコープ ＞ 指標（Metric × Resource × Label）＞ アラートポリシー',
-    change: 'ラベルは低カーディナリティに絞り、持続時間（Duration）で誤報を抑える',
-  },
-  {
-    title: 'リリース検証と復旧',
-    path: '`@sha256:` ＞ 0%＋`--tag` ＞ カナリア 10% ＞ 切り戻し＋3 点復旧観測',
-    change: 'コマンド成功ではなく「5xx 率低下・直近エラー停止・200 疎通」で復旧を確定する',
-  },
-];
+import { AUTH_FOUNDATION_FILL_ITEMS } from '../../data/week04';
+import { CodeBlock, Disclosure, FillInBlankQuiz } from '../ui';
+import { Arrow, Box, Mark, Plot, Switch } from './StudyPlot';
 
 export function Week4AuthAndOverviewMap() {
-  const flows = byId('w04-p0')?.identityFlows ?? [];
+  const mode = useState(0);
+  const entry = mode[0] === 1,
+    read = mode[0] === 2;
+  const result = [
+    'ワーカーは依頼42の本文を取得。',
+    '呼び出しが入口で拒否され、アプリは動きません。',
+    'ワーカーは起動済み。本文の読み取りが拒否されます。',
+  ][mode[0]];
   return (
-    <div className="week3-diagram">
-      <h2>第4週に入る前の 1 枚整理：認証・ID 基盤の 3 つの軸（W1〜W3 統合）</h2>
-      <SemanticTable
-        caption="第1〜3週を貫く認証・ID 基盤の 3 軸対比表"
-        headers={['整理する軸', 'パターン A', 'パターン B', '判断の目安']}
-        rows={[
+    <div className="study-plots">
+      <p className="plot-intro">
+        サービスアカウント（SA）はプログラム用の身元です。依頼42を運ぶときと、届いた依頼のために本文を読むときで、権限を調べる相手が変わります。図の
+        ADC は、アプリのライブラリが利用できる認証情報を探す仕組みです。
+      </p>
+      <Plot
+        question="どちらの権限を外すと、どこで止まる？"
+        height={365}
+        controls={
+          <Switch label="外す権限" state={mode} choices={['両方許可', '呼び出しを外す', '読み取りを外す']} />
+        }
+        description={
+          'Tasks のサービスエージェントが起動用 SA の ID トークンを用意。' +
+          (entry ? '' : 'Cloud Run のワーカーは実行用 SA で Storage にアクセス。') +
+          result
+        }
+        caption={
+          result +
           [
-            '① 名札の管理者',
-            'ユーザー管理 SA（自作 SA：`NAME@PROJECT.iam.gserviceaccount.com`）',
-            'Google 管理サービスエージェント（`service-NUMBER@gcp-sa-...` / `@serverless-robot-prod`）',
-            '実行・ビルド・起動に割り当てる名札は自作 SA。pull やシンク転送など基盤の裏方処理はサービスエージェント。',
-          ],
-          [
-            '② トークンの付き方',
-            'ADC（アプリコード内の SDK がメタデータサーバー等から自動取得）',
-            'マネージドサービス設定（Scheduler / Tasks 側で起動用 SA とトークン種別を明示指定）',
-            'ADC は「トークン不要」ではなく「自動取得」。コードを書かない基盤では設定欄で明示する。',
-          ],
-          [
-            '③ トークンの種類',
-            'OIDC ID トークン（`aud` 宛先付きの身分証）',
-            'OAuth アクセストークン（Google API 窓口の入館証）',
-            '自作の非公開 Cloud Run サービス（`*.run.app`）は OIDC、Google Cloud API（`*.googleapis.com`）は OAuth。',
-          ],
-        ]}
-      />
-      <IdentityFlowList items={flows} heading="代表的な 4 連携の「主体とトークン」（定型 2 行）" />
+            '\nCloud Tasks の裏でトークンを用意するのは Google 管理のサービスエージェント。入口で照合するのは、トークンに載った起動用 SA です。',
+            '\n起動用 SA の Invoker とトークンの宛先を調べます。保存先の権限を増やしても、ここは通れません。',
+            '\nアプリまで届いた証拠と、読み取り先が拒否した記録を探します。キューへ何番を返すかはアプリの実装次第です。',
+          ][mode[0]]
+        }
+      >
+        <Box x={6} y={10} w={143} h={54} label="Tasks の裏方" detail="サービスエージェント" />
+        <Arrow d="M149 37H202" />
+        <Mark x={175} y={26} small>
+          発行
+        </Mark>
+        <Box x={202} y={10} w={132} h={54} label="ID トークン" detail="起動用 SA ／ OIDC" />
+        <Arrow d="M268 64V112" />
+        <Mark x={254} y={92} small align="end">
+          依頼 42
+        </Mark>
+        <Box
+          x={6}
+          y={112}
+          w={328}
+          h={46}
+          label={entry ? '× 403　呼び出し拒否' : '✓ 呼び出し許可'}
+          detail="Cloud Run 入口 ／ run.invoker"
+          tone={entry ? 'bad' : 'green'}
+        />
+        {!entry && <Arrow d="M72 158V198" />}
+        <Box
+          x={6}
+          y={198}
+          w={133}
+          h={54}
+          label="ワーカー"
+          detail={entry ? '未到達' : '実行用 SA'}
+          tone={entry ? 'muted' : 'ink'}
+        />
+        {!entry && (
+          <>
+            <Arrow d="M139 225H202" />
+            <Mark x={170} y={214} small>
+              ADC
+            </Mark>
+            <Arrow d="M268 252V301" />
+          </>
+        )}
+        <Box
+          x={202}
+          y={198}
+          w={132}
+          h={54}
+          label="OAuth"
+          detail="アクセストークン"
+          tone={entry ? 'muted' : 'ink'}
+        />
+        <Box
+          x={6}
+          y={301}
+          w={328}
+          h={50}
+          label={entry ? '未到達' : read ? '× 403　読み取り拒否' : '✓ 本文 14日'}
+          detail="Cloud Storage ／ storage.objects.get"
+          tone={entry ? 'muted' : read ? 'bad' : 'green'}
+        />
+      </Plot>
+      <Plot
+        question="新版を作る人と、異常に気づく人は何を見ている？"
+        height={330}
+        description="BuildからRegistryへ保存。担当者が版を選びRunにデプロイ。通常URLは配分を経て新旧版へ。各版からログと指標を取り、配分を戻す。"
+        caption="新しいイメージを保存しても、利用者の行き先はまだ変わりません。どの版に配るかは Cloud Run で決めます。版別の失敗率で異常を見つけ、一件の記録に戻って原因を探ります。"
+      >
+        <Box x={5} y={8} w={128} label="Cloud Build" />
+        <Arrow d="M133 28H191" />
+        <Mark x={162} y={20} small>
+          保存
+        </Mark>
+        <Box x={191} y={8} w={143} label="Artifact Registry" />
+        <Arrow d="M263 48V151" />
+        <Mark x={268} y={96} small align="start">
+          版を指定
+        </Mark>
+        <Mark x={268} y={112} small align="start">
+          デプロイ
+        </Mark>
+        <Box x={5} y={82} w={192} label="通常 URL ・ 配分" />
+        <Arrow d="M68 122V151" />
+        <Arrow d="M165 122V136H213V151" />
+        <Box x={5} y={151} w={128} label="Run 旧版" detail="90%" h={50} />
+        <Box x={191} y={151} w={143} label="Run 新版" detail="10%" h={50} tone="green" />
+        <Arrow d="M69 201V223H162V252" />
+        <path d="M263 201V223H162" fill="none" stroke="var(--green)" strokeWidth="1.8" />
+        <Box
+          x={5}
+          y={252}
+          w={329}
+          h={60}
+          label="Logging ／ Monitoring"
+          detail="一件の記録　　　　版別の失敗率"
+        />
+        <Arrow d="M303 252V235H338V68H132V82" dashed tone="bad" />
+        <Mark x={191} y={63} small tone="bad">
+          担当者が配分を戻す
+        </Mark>
+      </Plot>
       <FillInBlankQuiz
         storageKey="w04-p0-auth-foundation"
         items={AUTH_FOUNDATION_FILL_ITEMS}
-        title="認証・ID 基盤の穴埋めチェック（6 問）"
-        intro="第4週の Cloud Build・Logging・Monitoring へ進む前に、第1〜3週の土台が迷わず選べるか 6 問で確認します。"
+        title="6問で確認する呼び出し元と宛先"
       />
-
-      <h2>第4週の全体マップ：作る・見る・守って戻す（4 つの層）</h2>
-      <ScopeMap label="第4週 4 層の役割と管理主体" scopes={w4Scopes} relations={w4Relations} />
-      <h2>第4週 4 領域の階層構造（親と子の関係）</h2>
-      <div className="week3-hierarchies">
-        {w4Hierarchies.map(({ title, path, change }) => (
-          <section key={title}>
-            <h3>{title}</h3>
-            <p>
-              <GuidedText text={path} links={false} />
-            </p>
-            <p>
-              <GuidedText text={change} links={false} />
-            </p>
-          </section>
-        ))}
-      </div>
-      <Analogy>
-        第1〜3週で建てた店舗に対して、第4週は「設計図から安全に商品を検品・出荷する工場（Cloud Build）」「受付記録と店内日報を残す監視カメラ（Cloud Logging）」「異常を自動検知する計器盤（Cloud Monitoring）」「トラブル時の避難・復旧手順（リリース検証）」を揃える総仕上げです。
-      </Analogy>
-      <h2>今週の前提になる用語</h2>
-      <ul className="term-list" role="list">
-        {LESSON_KEY_TERM_IDS['w04-p0'].map((id) => (
-          <li key={id}>
-            <TermLink id={id} />
-          </li>
-        ))}
-      </ul>
     </div>
   );
 }
-
-const buildScenarios: Scenario[] = [
-  {
-    label: '① 推奨：専用ビルド SA ＋ テスト先頭 ＋ @sha256',
-    steps: [
-      { art: 'repository', label: 'ソースコード', note: 'cloudbuild.yaml とアプリ', result: 'pass' },
-      { art: 'evaluation', label: 'Step 1：テスト', note: 'py_compile / pytest 合格', result: 'pass' },
-      { art: 'build', label: 'Step 2：ビルド', note: '専用 SA・CLOUD_LOGGING_ONLY', result: 'pass' },
-      { art: 'registry', label: 'Artifact Registry', note: 'AR 書込のみ許可・@sha256 確定', result: 'pass' },
-    ],
-    title: 'テスト合格後だけ倉庫へ納品し、不変ダイジェストを次段へ渡す',
-    detail:
-      '専用ビルド SA には `roles/artifactregistry.writer` と `roles/logging.logWriter` だけを付与します。本番データ権限を一切持たせないため安全です。',
-  },
-  {
-    label: '② 詰まり例 1：専用 SA で options.logging を省略',
-    steps: [
-      { art: 'laptop', label: 'gcloud builds submit', note: '--service-account を指定', result: 'pass' },
-      { art: 'policy', label: 'ビルド開始前チェック', note: 'ログ出力先が未設定で即拒否', result: 'stop' },
-      { art: 'build', label: 'ステップ実行', note: '開始前に停止（未到達）', result: 'unreached' },
-    ],
-    title: '専用ビルド SA は Google 管理の既定ログバケットを使えない',
-    detail:
-      '`--service-account` を使うときは、`cloudbuild.yaml` に `options.logging: CLOUD_LOGGING_ONLY`（またはユーザー所有ログバケット設定）と `roles/logging.logWriter` を必ずセットにします。',
-  },
-  {
-    label: '③ 詰まり例 2：Step 1 のテストが失敗',
-    steps: [
-      { art: 'repository', label: 'ソースコード', note: '構文エラーやテスト失敗を含む', result: 'pass' },
-      { art: 'evaluation', label: 'Step 1：テスト', note: '終了コード 1 で失敗', result: 'stop' },
-      { art: 'registry', label: 'Artifact Registry', note: '壊れたイメージは登録されない', result: 'unreached' },
-    ],
-    title: 'テストステップをビルドより前に置けば、壊れたイメージの混入を防げる',
-    detail:
-      'Cloud Build は途中のステップが非ゼロ終了した瞬間に後続ステップと `images:` の push を中止します。',
-  },
-];
-
-const sampleCloudBuildYaml = `steps:
-  - name: python:3.12-slim
-    id: syntax-check
-    entrypoint: python3
-    args: ["-m", "py_compile", "main.py"]
-  - name: gcr.io/cloud-builders/docker
-    id: build-image
-    args: ["build", "-t", "$_IMAGE", "."]
-images:
-  - "$_IMAGE"
-options:
-  logging: CLOUD_LOGGING_ONLY`;
 
 export function CloudBuildFlowViz() {
-  const flows = byId('w04-p1')?.identityFlows ?? [];
+  const mode = useState(0);
+  const fail = mode[0] === 1,
+    missing = mode[0] === 2;
+  const path = missing ? '/tmp' : '/workspace';
+  const success = !fail && !missing;
   return (
-    <div className="week3-diagram">
-      <h2>Cloud Build の実行ライフサイクルと詰まりやすい 2 パターン</h2>
-      <ScenarioDiagram label="Cloud Build の実行パターン" scenarios={buildScenarios} />
-      <IdentityFlowList items={flows} />
-      <Disclosure title="cloudbuild.yaml の最小構成例（専用ビルド SA 対応）">
-        <CodeBlock text={sampleCloudBuildYaml} />
+    <div className="study-plots">
+      <div className="plot-intro">
+        <p>
+          ターミナルでコマンドが終わると、文字とは別に「終了コード」という数値が返ります。Bash
+          で次の2行を試すと、同じ表示でも直後の <code>$?</code> が変わります。
+        </p>
+        <CodeBlock text={'(echo "検査終了"; exit 0); echo $?\n(echo "検査終了"; exit 1); echo $?'} />
+      </div>
+      <Plot
+        question="次のコンテナに検査結果を渡せる？"
+        height={380}
+        controls={
+          <Switch label="検査の結果と出力先" state={mode} choices={['終了 0', '終了 1', '一時領域に保存']} />
+        }
+        description={`検査結果を${path}に書き終了${fail ? 1 : 0}。${success ? '次のコンテナが読んで新版を登録。' : fail ? '後続は未実行。' : '次のコンテナで結果ファイルが見つからない。'}旧版は残る。`}
+        caption={
+          fail
+            ? '通常の直列実行では、検査が非ゼロで終了すると後続を実行しません。ファイルがあるだけでは成功になりません。'
+            : missing
+              ? '各コンテナに専用の一時領域があります。検査が成功しても、次のコンテナから前の /tmp は見えません。ここでは結果ファイルを必須にしたのでビルドが失敗します。'
+              : 'この例では検査ステップが report を書き、次がそれを読んで組み立てます。共有フォルダの寿命はこのビルドの間だけ。完成品は Artifact Registry に保存します。'
+        }
+      >
+        {[0, 1].map((j) => (
+          <g key={j}>
+            <rect x={6 + 174 * j} y={8} width={154} height={158} rx="10" fill="white" stroke="var(--ink)" />
+            <Mark x={83 + 174 * j} y={32}>
+              {j ? '② 組み立て' : '① 検査'}
+            </Mark>
+            <Box
+              x={17 + 174 * j}
+              y={48}
+              w={132}
+              h={54}
+              label="/tmp"
+              detail={!j && missing ? 'report' : '空'}
+              tone={!j && missing ? 'bad' : 'muted'}
+            />
+            <Mark
+              x={83 + 174 * j}
+              y={138}
+              tone={j ? (fail ? 'muted' : missing ? 'bad' : 'green') : fail ? 'bad' : 'green'}
+            >
+              {j ? (fail ? '未実行' : missing ? '× 読取失敗' : '終了 0') : fail ? '終了 1' : '終了 0'}
+            </Mark>
+          </g>
+        ))}
+        <Box
+          x={6}
+          y={215}
+          w={328}
+          h={52}
+          label="/workspace"
+          detail={missing ? '空' : 'report'}
+          tone={missing ? 'bad' : 'green'}
+        />
+        {!missing && (
+          <>
+            <Arrow d="M82 166V215" />
+            <Mark x={90} y={194} align="start" small>
+              書く
+            </Mark>
+          </>
+        )}
+        {!fail && (
+          <>
+            <Arrow d="M258 215V166" tone={missing ? 'bad' : 'green'} />
+            <Mark x={250} y={194} align="end" small>
+              {missing ? '× なし' : '読む'}
+            </Mark>
+          </>
+        )}
+        <Mark x={170} y={297}>
+          Artifact Registry
+        </Mark>
+        <Box x={6} y={314} w={154} label="旧版" detail="保存済み" h={54} />
+        <Box
+          x={180}
+          y={314}
+          w={154}
+          label="新版"
+          detail={success ? '登録成功' : '未登録'}
+          h={54}
+          tone={success ? 'green' : 'muted'}
+        />
+        {success && <Arrow d="M320 166H338V300H290V314" />}
+      </Plot>
+      <Disclosure title="この図を再現する2ステップの例（ファイル共有部分）">
+        <CodeBlock
+          text={`steps:
+  - name: ubuntu
+    entrypoint: bash
+    args: ['-c', 'echo checked > ${path}/report && exit ${fail ? 1 : 0}']
+  - name: ubuntu
+    entrypoint: bash
+    args: ['-c', 'cat /workspace/report']`}
+        />
       </Disclosure>
-      <h2>混同しやすい 4 つの名札（ビルドから実行まで）</h2>
-      <SemanticTable
-        caption="ビルド・pull・実行で分かれる 4 つの主体"
-        headers={['主体', '管理区分', '担当フェーズ', '最小権限の例']}
-        rows={[
-          ['専用ビルド SA', '自作 SA', 'ビルド・テスト・AR push・ビルドログ', '`roles/artifactregistry.writer`、`roles/logging.logWriter`'],
-          ['Cloud Build サービスエージェント', 'Google 管理', 'リポジトリ接続・ビルド基盤制御', 'Google 側で自動管理（通常は手動変更不要）'],
-          ['Cloud Run サービスエージェント', 'Google 管理', 'Cloud Run 起動前の AR イメージ pull', '別 PJ の AR のみ `roles/artifactregistry.reader`'],
-          ['Cloud Run 実行時 SA', '自作 SA', 'コンテナ起動後のアプリデータ処理', '`roles/storage.objectViewer`、`roles/datastore.user` 等'],
-        ]}
-      />
-      <Analogy>
-        工場の職人（専用ビルド SA）には倉庫への納品権と日報の記入権だけを渡し、店舗の売上金庫の鍵（本番 DB 権限）は絶対に持たせません。
-      </Analogy>
     </div>
   );
 }
-
-const loggingScenarios: Scenario[] = [
-  {
-    label: '① 入口 403（トークンなし／Invoker 不足）',
-    steps: [
-      { art: 'laptop', label: '呼び出し元', note: 'トークンなし or 権限なし', result: 'stop' },
-      { art: 'gateway', label: 'Cloud Run 入口', note: 'requests ログに 403 記録', result: 'stop' },
-      { art: 'server', label: 'コンテナ stdout', note: '未到達のためログ 0 件', result: 'unreached' },
-    ],
-    title: '入口で弾かれたリクエストは `requests` ログにだけ残る',
-    detail:
-      'HTTP 401/403 や 429 が返ったのに `stdout` に何も出ていないときは、アプリコードではなく入口の IAM・トークン・`max-instances` を確認します。',
-  },
-  {
-    label: '② アプリ 500（構造化 JSON ＋ トレース相関）',
-    steps: [
-      { art: 'gateway', label: 'Cloud Run 入口', note: 'requests ログに 500 と trace ID', result: 'pass' },
-      { art: 'server', label: 'コンテナ stdout', note: '1 行 JSON（severity=ERROR・trace）', result: 'stop' },
-      { art: 'audit', label: 'Cloud Logging', note: '1 リクエスト配下に親子で表示', result: 'pass' },
-    ],
-    title: '`stdout` の 1 行 JSON とトレース ID で、1 件の失敗を秒速で特定できる',
-    detail:
-      'リクエストヘッダー `X-Cloud-Trace-Context` から取り出した ID を `logging.googleapis.com/trace` へ入れると、入口ログとアプリログが自動で束ねられます。',
-  },
-  {
-    label: '③ 監査と Log Router 分岐（長期保管・課金抑制）',
-    steps: [
-      { art: 'audit', label: 'Log Router', note: '全ログをルールで評価', result: 'pass' },
-      { art: 'bucket', label: 'GCS シンク（長期）', note: 'writerIdentity で 5 年 WORM 保管', result: 'pass' },
-      { art: 'policy', label: '除外フィルタ', note: '不要な正常ログを _Default 前に除外', result: 'pass' },
-    ],
-    title: 'シンクは「作成後の新規ログ」から効き、宛先権限は `writerIdentity` へ付ける',
-    detail:
-      '除外フィルタは `_Default` への取り込み前に効くため、`_Default` の課金を抑えつつ GCS シンクへ長期保存する構成が組めます（`_Required` は除外不可）。',
-  },
-];
-
-const sampleStructuredLog = `{
-  "severity": "ERROR",
-  "event": "manual_lookup_failed",
-  "message": "Intentional 500 for observability lab",
-  "appVersion": "v2",
-  "logging.googleapis.com/trace": "projects/gcp-study-sandbox/traces/0123456789abcdef0123456789abcdef"
-}`;
 
 export function CloudLoggingViz() {
-  const flows = byId('w04-p2')?.identityFlows ?? [];
+  const out = useState(0),
+    sink = useState(0);
+  const i = out[0],
+    j = sink[0];
+  const destinations = ['BigQuery', 'Pub/Sub', 'Cloud Storage'];
   return (
-    <div className="week3-diagram">
-      <h2>Cloud Run の 2 層ログと Log Router の流れ</h2>
-      <ScenarioDiagram label="ログの記録とルーティング" scenarios={loggingScenarios} />
-      <IdentityFlowList items={flows} />
-      <h2>Cloud Audit Logs 4 種別の既定値と保持先</h2>
-      <SemanticTable
-        caption="4 種類の Cloud Audit Logs の違い"
-        headers={['監査ログ種別', '記録する内容', '既定の有効状態', '保管先・保持・課金']}
-        rows={[
-          ['Admin Activity', 'IAM 変更・Cloud Run デプロイ・バケット作成など設定変更', '常に有効（無効化不可）', '`_Required`・400 日固定・無料・除外不可'],
-          ['System Event', 'Google 側が自動実行した保守・システム操作', '常に有効（無効化不可）', '`_Required`・400 日固定・無料・除外不可'],
-          ['Data Access', 'GCS オブジェクト閲覧・Firestore 読み書きなどデータ操作', '既定無効（BigQuery 除く）', '`_Default`・既定 30 日（変更可）・従量課金'],
-          ['Policy Denied', 'VPC SC や組織ポリシー等によるアクセス拒否', '既定有効', '`_Default`・既定 30 日（変更可）・従量課金'],
-        ]}
-      />
-      <Disclosure title="構造化 JSON ログの例（Cloud Run の stdout へ 1 行で出力）">
-        <CodeBlock text={sampleStructuredLog} />
-      </Disclosure>
-      <Analogy>
-        ビルの受付ゲート記録（`requests` ログ）と室内日報（構造化 `stdout`）を伝票番号（トレース ID）で束ね、さらに金庫の鍵設定変更（Admin Activity）は常時 400 日無料で録画しておく運用です。
-      </Analogy>
+    <div className="study-plots">
+      <div className="plot-intro">
+        <p>
+          端末で <code>echo Hello</code> を実行すると、Hello
+          が画面に出ます。命令が文字を送る通常の出口を標準出力（stdout）と呼びます。診断用には別の出口、標準エラー出力（stderr）があります。最初はどちらも同じ端末につながっています。
+        </p>
+        <p>
+          次は空の作業フォルダで試す例です。<code>&gt;</code>{' '}
+          は標準出力の行き先をファイルに変え、同名ファイルがあれば上書きします。
+        </p>
+        <CodeBlock text={'echo Hello\necho Hello > memo.txt\ncat memo.txt'} />
+      </div>
+      <Plot
+        question="書いた一行は、どこで読める？"
+        height={285}
+        controls={
+          <Switch label="標準出力の行き先" state={out} choices={['端末', 'ファイルへ', 'Cloud Run']} />
+        }
+        description={
+          [
+            '標準出力と標準エラーは端末へ。',
+            '標準出力だけ memo.txt に向き、標準エラーは端末。',
+            'Cloud Run が両方の出力を別のログとして収集。リクエストは入口で別に記録。',
+          ][i]
+        }
+        caption={
+          [
+            'echo は通常の出口だけを使います。下の破線は、診断を書いた場合に通る経路です。',
+            '画面から Hello が消えても、プログラムは文字を出しています。cat がファイルの中身を読み、再び画面に出します。',
+            'Cloud Run では両方の出口を基盤が収集します。別に作られる requests は HTTP の記録です。アプリが書く理由と、入口で見えた結果を突き合わせられます。',
+          ][i]
+        }
+      >
+        <Box x={6} y={12} w={142} label={i === 2 ? 'アプリ' : 'echo Hello'} h={48} />
+        <Arrow d="M46 60V104" />
+        <Arrow d="M107 60V82H258V104" tone="muted" dashed />
+        <Box x={6} y={104} w={142} label="stdout" detail="通常の出力" h={50} />
+        <Box x={192} y={104} w={142} label="stderr" detail="診断を出す場合" h={50} />
+        <Arrow d={i === 0 ? 'M77 154V184H216V209' : 'M77 154V209'} />
+        <Arrow d="M266 154V209" dashed tone="muted" />
+        <Box
+          x={6}
+          y={209}
+          w={142}
+          h={52}
+          label={i === 2 ? 'Logging' : 'memo.txt'}
+          detail={i === 2 ? 'stdout' : i === 1 ? 'Hello' : '未作成'}
+          tone={i ? 'green' : 'muted'}
+        />
+        <Box
+          x={192}
+          y={209}
+          w={142}
+          h={52}
+          label={i === 2 ? 'Logging' : '端末'}
+          detail={i === 2 ? 'stderr' : i ? '表示なし' : 'Hello'}
+          tone={i === 0 ? 'green' : 'ink'}
+        />
+        {i === 2 && (
+          <>
+            <Box x={192} y={12} w={142} h={48} label="HTTP 入口" detail="記録 → requests" />
+            <Arrow d="M192 36H148" tone="ink" />
+          </>
+        )}
+      </Plot>
+      <p className="plot-intro">
+        受け取った記録を条件ごとに振り分けるのが Log Router
+        です。条件と宛先の組を「シンク」と呼びます。昨日の記録 A は既に保存済み。新しいシンクを加えてから届く
+        B は、既存と追加の両方の条件に一致します。
+      </p>
+      <Plot
+        height={316}
+        question="今日からのコピーを、何に使う？"
+        controls={
+          <Switch label="新しい依頼" state={sink} choices={['売上と SQL 集計', '外部へ通知', '長期保管']} />
+        }
+        description={`昨日の記録は既存バケット。今日の新着は Log Router から既存バケットと新しいシンクの宛先 ${destinations[j]} に分岐。`}
+        caption={
+          [
+            '今日から売上表と結合するなら BigQuery に送ります。昨日分も必要なら、保存済みの範囲を別途読み出します。',
+            'Pub/Sub に送り、購読側のプログラムが外部の監視システムに届けます。受け手の設定と失敗時の再送も確認します。',
+            'Cloud Storage に保存します。指定期間中の削除まで防ぎたい場合は、保持ポリシーとロックの要件を別途確認します。転送だけでは消去を防げません。',
+          ][j]
+        }
+      >
+        <Mark x={78} y={26}>
+          昨日
+        </Mark>
+        <Mark x={254} y={26}>
+          今日
+        </Mark>
+        <path d="M163 8V106" stroke="var(--muted)" strokeDasharray="3 4" />
+        <Box x={7} y={48} w={141} h={48} label="記録 A" detail="保存済み" />
+        <Box x={184} y={48} w={149} h={48} label="記録 B" detail="設定後に到着" />
+        <Arrow d="M258 96V137" />
+        <Box x={184} y={137} w={149} label="Log Router" />
+        <Arrow d="M70 96V244" tone="ink" />
+        <Arrow d="M217 177V205H119V244" />
+        <Arrow d="M291 177V244" />
+        <Mark x={275} y={224} small align="end">
+          新シンク
+        </Mark>
+        <Box x={7} y={244} w={141} h={56} label="既存バケット" detail="A ＋ B" />
+        <Box x={184} y={244} w={149} h={56} label={destinations[j]} detail="B" tone="green" />
+      </Plot>
     </div>
   );
 }
-
-const monitoringScenarios: Scenario[] = [
-  {
-    label: '① 理想の分業：メトリクスで検知 → ログで特定',
-    steps: [
-      { art: 'metrics', label: 'Cloud Monitoring', note: '5xx 率 > 5% が 5 分継続', result: 'stop' },
-      { art: 'alert', label: 'アラート通知', note: 'Slack / メールへ通知', result: 'pass' },
-      { art: 'audit', label: 'Cloud Logging', note: 'revision_name と trace で原因特定', result: 'pass' },
-    ],
-    title: '症状の常時検知は Monitoring、1 件の原因調査は Logging が担当する',
-    detail:
-      'アラートに持続時間（Duration：例 5 分）を入れることで、一瞬の揺らぎによる誤報を防ぎつつ継続的な障害だけを確実に通知できます。',
-  },
-  {
-    label: '② 平均値の罠 vs パーセンタイル（p95 / p99）',
-    steps: [
-      { art: 'server', label: '100 件の応答', note: '95 件が 50ms、5 件が 10,000ms', result: 'pass' },
-      { art: 'metrics', label: '平均値だけ監視', note: '平均 547ms で異常を見逃す', result: 'stop' },
-      { art: 'evaluation', label: 'p95 / p99 監視', note: '10,000ms の遅延悪化を即検知', result: 'pass' },
-    ],
-    title: '一部の重い遅延は平均値に隠れるため、p95・p99 で監視する',
-    detail:
-      'Cloud Run の `request_latencies` は分布型メトリクスなので、必ず p50・p95・p99 の 3 本を並べてテール遅延の悪化を見ます。',
-  },
-  {
-    label: '③ 高カーディナリティの罠（ラベル設計）',
-    steps: [
-      { art: 'audit', label: '構造化ログ', note: 'request_id と error_code を含む', result: 'pass' },
-      { art: 'alert', label: 'request_id をラベル化', note: '時系列数が爆発し上限・課金事故', result: 'stop' },
-      { art: 'metrics', label: 'error_code のみラベル化', note: '5 系列に収まり安定・低コスト', result: 'pass' },
-    ],
-    title: 'メトリクスラベルに `request_id` や `user_id` を絶対に入れない',
-    detail:
-      '無数に増える識別子は Cloud Logging 側で検索します。ログベースメトリクスのラベルは値の種類が少ない項目（`error_code`・`revision_name` 等）に絞ります。',
-  },
-];
 
 export function CloudMonitoringViz() {
-  const flows = byId('w04-p3')?.identityFlows ?? [];
+  const mode = useState(0);
+  const n = [1, 2, 5][mode[0]];
+  const ms = Array.from({ length: 20 }, (_, i) => (i < 20 - n ? 100 : 2100));
+  const rank = Math.ceil(ms.length * 0.95);
+  const avg = ms.reduce((a, b) => a + b, 0) / ms.length;
   return (
-    <div className="week3-diagram">
-      <h2>Cloud Logging と Cloud Monitoring の役割分担</h2>
-      <SemanticTable
-        caption="ログとメトリクスの使い分け"
-        headers={['観点', 'Cloud Monitoring（メトリクス）', 'Cloud Logging（ログ）']}
-        rows={[
-          ['主役の仕事', '症状の常時検知・傾向のグラフ化・アラート発火', '1 件ごとの詳細記録・原因特定・操作監査'],
-          ['扱うデータ', '数値の時系列（5xx 率、p95 遅延、インスタンス数、件数）', '構造化 JSON・HTTP リクエスト詳細・監査イベント'],
-          ['高カーディナリティ ID', '不可（時系列数が爆発する）', '得意（`request_id` や `trace` で 1 件を絞り込む）'],
-          ['アラート設計の要点', '症状（5xx / 遅延 / 疎通断）＋持続時間（Duration）', '業務エラーをログベースメトリクスへ渡して通知'],
-        ]}
-      />
-      <h2>監視設計で押さえる 3 つのシナリオ</h2>
-      <ScenarioDiagram label="Cloud Monitoring の設計パターン" scenarios={monitoringScenarios} />
-      <IdentityFlowList items={flows} />
-      <h2>ログベースメトリクスの 2 種類</h2>
-      <Comparison
-        label="ログベースメトリクスの 2 種類"
-        items={[
-          {
-            id: 'counter',
-            art: 'metrics',
-            title: <TermLink id="log-based-metrics">カウンター型（Counter）</TermLink>,
-            data: {
-              what: 'フィルタに一致したログの件数を数える',
-              example: '`jsonPayload.event="manual_lookup_failed"` の毎分発生件数',
-              note: '作成以降の新規ログから集計。ラベルは低カーディナリティのみ。',
-            },
-          },
-          {
-            id: 'dist',
-            art: 'trace',
-            title: <TermLink id="log-based-metrics">分布型（Distribution）</TermLink>,
-            data: {
-              what: '一致ログ内の数値フィールドをヒストグラム集計する',
-              example: '`jsonPayload.externalApiMs` の p50 / p95 / p99',
-              note: '平均では見えないテール遅延をログから直接可視化できる。',
-            },
-          },
-        ]}
-        axes={[
-          { label: '集計するもの', value: (d) => <GuidedText text={d.what} links={false} /> },
-          { label: '代表例', value: (d) => <GuidedText text={d.example} links={false} /> },
-          { label: '注意点', value: (d) => <GuidedText text={d.note} links={false} /> },
-        ]}
-      />
-      <Analogy>
-        スピードメーターと警告灯（Cloud Monitoring）で異変に気づき、ドライブレコーダーの映像（Cloud Logging）で何が起きたか 1 コマずつ確認する関係です。
-      </Analogy>
+    <div className="study-plots">
+      <p className="plot-intro">
+        ある1分間に終わった20件を、応答が速い順に並べます。ここでは件数の95%を切り上げた順位、つまり19番目の時間を
+        p95 とします。1,000ミリ秒（ms）が1秒です。
+      </p>
+      <Plot
+        question="遅い人が何人になると、p95 が動く？"
+        height={316}
+        controls={<Switch label="2.1秒待った件数" state={mode} choices={['1件', '2件', '5件']} />}
+        description={`20件のうち${20 - n}件が100ms、${n}件が2100ms。19番目は${ms[rank - 1]}ms、平均は${avg}ms。`}
+        caption={
+          `平均は（100 × ${20 - n} ＋ 2,100 × ${n}）÷ 20 ＝ ${avg} ms。\n` +
+          (n === 1
+            ? '最後の1人が2.1秒待っても、19番目には現れません。遅い人の割合そのものが要件なら、時間を超えた件数も数えます。'
+            : '19番目が遅い側に移りました。遅い人がさらに増えても、その人たちの待ち時間が同じなら p95 は変わりません。')
+        }
+      >
+        <Mark x={10} y={22} align="start" small>
+          応答時間（ms）
+        </Mark>
+        {[0, 1000, 2100].map((t) => (
+          <g key={t}>
+            <Mark x={41} y={211 - t * 0.07} small align="end">
+              {t}
+            </Mark>
+            <path d={`M47 ${207 - t * 0.07}H334`} stroke="#b4c8ba" />
+          </g>
+        ))}
+        {ms.map((t, j) => (
+          <rect
+            key={j}
+            x={49 + j * 14.2}
+            y={207 - t * 0.07}
+            width={10}
+            height={t * 0.07}
+            fill={t === 100 ? 'var(--green)' : 'var(--bad)'}
+          />
+        ))}
+        <rect x={302} y={51} width={15} height={162} fill="none" stroke="var(--ink)" strokeWidth={2} />
+        <Mark x={305} y={38}>
+          p95
+        </Mark>
+        {[1, 5, 10, 15, 19].map((j) => (
+          <Mark x={54 + (j - 1) * 14.2} y={232} key={j} small>
+            {j}
+          </Mark>
+        ))}
+        <Mark x={176} y={252} small>
+          速い順の順位 →
+        </Mark>
+        <Box x={7} y={266} w={150} label={`平均 ${avg} ms`} />
+        <Box x={166} y={266} w={168} label={`p95　${ms[rank - 1]} ms`} tone={n === 1 ? 'green' : 'bad'} />
+      </Plot>
     </div>
   );
 }
 
-const triageScenarios: Scenario[] = [
-  {
-    label: '症状① HTTP 401/403（stdout 空）',
-    steps: [
-      { art: 'gateway', label: 'requests ログ', note: '401 / 403 が記録される', result: 'stop' },
-      { art: 'server', label: 'stdout ログ', note: '0 件（コンテナ未到達）', result: 'unreached' },
-      { art: 'badge', label: '原因層：入口 IAM', note: 'Invoker 不足 / OIDC aud 不一致 / IAM 反映待ち', result: 'pass' },
-    ],
-    title: '入口層（認証・Invoker）：アプリコードではなく呼び出し元の権限とトークンを見る',
-    detail:
-      '非公開 Cloud Run の入口で止まっています。`roles/run.invoker` の付与先（起動用 SA か確認）、OIDC トークンの `audience`、付与直後なら約 1 分の IAM 反映遅延を点検します。',
-  },
-  {
-    label: '症状② HTTP 403（stdout にエラー）',
-    steps: [
-      { art: 'gateway', label: 'requests ログ', note: '入口は通過済み', result: 'pass' },
-      { art: 'server', label: 'stdout ログ', note: 'PERMISSION_DENIED 出力', result: 'stop' },
-      { art: 'identity', label: '原因層：実行時 SA', note: 'GCS / Firestore / Secret の権限不足', result: 'pass' },
-    ],
-    title: '実行時データ権限層：入口は通っているので実行時 SA のロールを見る',
-    detail:
-      'コンテナ内部から Google Cloud API を呼んだ際に拒否されています。呼び出し元ではなく Cloud Run に割り当てた実行時 SA のバケット・DB・シークレット権限を確認します。',
-  },
-  {
-    label: '症状③ HTTP 500（新版のみ ERROR）',
-    steps: [
-      { art: 'metrics', label: 'Monitoring 5xx 急増', note: 'カナリア 10% 開始と一致', result: 'stop' },
-      { art: 'audit', label: 'Logging 絞り込み', note: 'revision_name=v2 だけで ERROR', result: 'stop' },
-      { art: 'backup', label: '初動：即 v1=100 戻し', note: '再ビルドせず数秒で止血＋3 点観測', result: 'pass' },
-    ],
-    title: 'リリース起因のアプリ障害：修正ビルドより先に旧リビジョン 100% で止血する',
-    detail:
-      '`revision_name` が新リビジョンだけなら即切り戻し対象です。旧版でも同時に 500 が出ている場合は下流 API やデータ破損を疑います。',
-  },
-  {
-    label: '症状④ HTTP 429（上限張り付き）',
-    steps: [
-      { art: 'metrics', label: 'instance_count', note: 'max-instances 上限に張り付き', result: 'stop' },
-      { art: 'gateway', label: 'requests ログ', note: '429 Too Many Requests が増加', result: 'stop' },
-      { art: 'server', label: '原因層：キャパシティ', note: '遅延による詰まり or 上限不足', result: 'pass' },
-    ],
-    title: 'キャパシティ層：同時実行数・処理遅延・`max-instances` の 3 点を確認する',
-    detail:
-      '第2週 Part 3 の復習です。単純に上限を上げる前に、下流の遅延でリクエストが滞留していないか（p95 レイテンシ）も同時に確認します。',
-  },
-];
-
-const releaseGateOrder = [
-  'Cloud Build でテスト通過 → Artifact Registry へ `@sha256:` を登録',
-  'Cloud Run へ `--no-traffic --tag=cand`（本番 0%）で新リビジョンを作成',
-  'タグ URL（`cand---...run.app`）へ OIDC 付きでスモークテスト＋構造化ログ確認',
-  'カナリア 10%（`v1=90, v2=10`）で 5xx 率・p95 レイテンシをリビジョン別に比較',
-  '異常なら再ビルドせず `v1=100` へ即切り戻し（不要な `--tag` の扱いも確認）',
-  '切り戻し後に「割当 100%・5xx 率 0% 回復・直近エラーログ停止・200 疎通」を実測記録',
-];
-
 export function ReleaseVerificationViz() {
-  const flows = byId('w04-p4')?.identityFlows ?? [];
+  const mode = useState(0);
+  const i = mode[0],
+    canary = i === 1;
+  const rolledBack = i === 2;
+  const count = canary ? 20 : 0;
+  const tagStatus = rolledBack ? 500 : 200;
+  const normalRate = canary ? '通常全体 2%　／　新版 20%' : '通常全体 0%　／　新版は母数 0';
   return (
-    <div className="week3-diagram">
-      <h2>4 層エラー切り分け診断（症状から 1 分で原因層を絞る）</h2>
-      <ScenarioDiagram label="エラー症状の切り分け" scenarios={triageScenarios} initial={2} />
-      <h2>安全なリリース検証と切り戻し復旧の 6 ステップ</h2>
-      <ol className="week3-setup">
-        {releaseGateOrder.map((step) => (
-          <li key={step}>
-            <GuidedText text={step} links={false} />
-          </li>
-        ))}
-      </ol>
-      <IdentityFlowList items={flows} />
-      <h2>切り戻しコマンド成功のあとに確認する「復旧観測 4 項目」</h2>
-      <SemanticTable
-        caption="復旧完了を宣言する前に実測する 4 項目"
-        headers={['観測項目', '見る場所', '合格ライン', '戻らないときに疑う原因']}
-        rows={[
-          ['① トラフィック割当', '`gcloud run services describe`', '旧リビジョンが 100%、新版が 0%', 'タグ URL 経由で新版が呼ばれ続けている'],
-          ['② エラー率メトリクス', 'Cloud Monitoring（`request_count` / ログベース指標）', '切り戻し時刻以降に 5xx が 0 へ戻る', '共有データ破損（Firestore / GCS）や下流障害'],
-          ['③ 遅延・台数', 'Cloud Monitoring（p95 `request_latencies` / `instance_count`）', '平常レンジへ落ち着き上限張り付きなし', '旧版への瞬間集中によるコールドスタートやリトライ嵐'],
-          ['④ 直近ログと疎通', 'Cloud Logging（`severity>=ERROR`）＋本番 URL `curl`', '切り戻し後のエラー 0 件・本番 200 応答', '上流キャッシュ汚染や別経路からのエラー'],
-        ]}
-      />
-      <Analogy>
-        救急処置で止血（旧版 100% へ切り戻し）した直後は、必ず血圧や脈拍（メトリクス・ログ・疎通）が安定するまで見届けてから処置完了とします。
-      </Analogy>
+    <div className="study-plots">
+      <Plot
+        height={304}
+        question="通常 URL を旧版100%に戻すと、何が残る？"
+        controls={<Switch label="配信段階" state={mode} choices={['タグ検証', '10% 配信', '切り戻し後']} />}
+        description={`通常URLの200件のうち旧版${200 - count}件、新版${count}件、失敗${canary ? 4 : 0}件。通常URLの5xx率は${normalRate}。別枠のタグURLの1件は新版に届き、HTTP ${tagStatus}。`}
+        caption={
+          [
+            '通常の利用者とは別に、担当者がタグ URL で新版を試します。この1件は成功。問題が見つかればここで配信を止めます。',
+            'タグ URL の1件は成功しました。通常 URL では全体で4/200＝2%、新版だけなら4/20＝20%が失敗しています。旧版は正常でデータ互換性も確認済み。配分を戻し、利用者への影響を抑えます。',
+            '切り戻しが反映された後の新しい5分です。通常 URL の200件はすべて旧版で成功。それでも残したタグ URL からの検証1件は新版で失敗しています。',
+          ][i]
+        }
+      >
+        <Box
+          x={5}
+          y={8}
+          w={186}
+          h={68}
+          label="通常 URL"
+          detail={['検証時の5分・200件', '配信中の5分・200件', '戻した後の5分・200件'][i]}
+        />
+        <Box
+          x={201}
+          y={8}
+          w={134}
+          h={68}
+          label={`HTTP ${tagStatus}`}
+          detail="タグ URL・別枠の1件"
+          tone={rolledBack ? 'bad' : 'green'}
+        />
+        <Arrow d="M76 76V154" />
+        <Mark x={69} y={117} small align="end">
+          {canary ? '90%' : '100%'}
+        </Mark>
+        {canary && <Arrow d="M145 76V123H211V154" />}
+        <Mark x={170} y={113} small>
+          {canary ? '10%' : '0%'}
+        </Mark>
+        <Arrow d="M296 76V154" dashed tone="ink" />
+        <Mark x={287} y={117} small align="end">
+          cand
+        </Mark>
+        <Box x={5} y={154} w={159} h={62} label="旧版 v1" detail={`通常 ${200 - count}件中 失敗0件`} />
+        <Box
+          x={176}
+          y={154}
+          w={159}
+          h={62}
+          label="新版 v2"
+          detail={canary ? '通常 20件中 失敗4件' : '通常 0件'}
+          tone={canary ? 'bad' : 'ink'}
+        />
+        <Box
+          x={6}
+          y={239}
+          w={328}
+          h={56}
+          label={normalRate}
+          detail="通常 URL の 5xx 率"
+          tone={canary ? 'bad' : 'green'}
+        />
+      </Plot>
     </div>
   );
 }

@@ -209,12 +209,23 @@ export interface LessonData {
   estimatedMinutes: number;
   identityFlows?: IdentityFlowItem[];
   examQuiz: QuizQuestion;
-  thinkingChart: { label: string; detail: string }[];
+  thinkingChart?: { label: string; detail: string }[];
   decisionPrinciple?: string;
+  foundationIntro?: {
+    heading: string;
+    body: string;
+    callout?: string;
+  };
   deepDiveParagraphs: { heading: string; body: string; callout?: string }[];
+  decisionCasesTitle?: string;
+  decisionCases?: {
+    situation: string;
+    choice: string;
+    whyAndTradeoff: string;
+  }[];
   boundaryQa?: LessonBoundaryQa[];
   miniQuiz: MiniQuiz;
-  flipCondition: string;
+  flipCondition?: string;
   docLinks: DocLink[];
   consoleScreens?: ConsoleScreenRef[];
   ankiCardIds: string[];

@@ -135,7 +135,9 @@ export function Disclosure({
   return (
     <details open={defaultOpen || undefined}>
       <summary>
-        {title}
+        <span>
+          <GuidedText text={title} links={false} />
+        </span>
         <ChevronDown size={16} />
       </summary>
       {children}
@@ -392,19 +394,34 @@ export function Explanation({ lesson: l }: { lesson: LessonData }) {
   const hasCaptured = screens.some((s) => Boolean(s.imagePath));
   return (
     <article className="reading">
-      <Story story={l.story} defaultOpen />
+      <Story story={l.story} defaultOpen={false} />
+      {l.foundationIntro && (
+        <section className="foundation-bridge">
+          <h2>
+            <GuidedText text={l.foundationIntro.heading} links={false} />
+          </h2>
+          <CopyText text={l.foundationIntro.body} />
+          {l.foundationIntro.callout && (
+            <div className="callout-box">
+              <CopyText text={l.foundationIntro.callout} />
+            </div>
+          )}
+        </section>
+      )}
       {!!l.identityFlows?.length && <IdentityFlowList items={l.identityFlows} />}
-      <section>
-        <h2>判断の順序</h2>
-        <ol>
-          {l.thinkingChart.map((x) => (
-            <li key={x.label}>
-              <strong>{x.label.replace(/^\d+\.\s*/, '')}</strong>
-              <CopyText text={x.detail} />
-            </li>
-          ))}
-        </ol>
-      </section>
+      {!!l.thinkingChart?.length && (
+        <section>
+          <h2>判断の順序</h2>
+          <ol>
+            {l.thinkingChart.map((x) => (
+              <li key={x.label}>
+                <strong>{x.label.replace(/^\d+\.\s*/, '')}</strong>
+                <CopyText text={x.detail} />
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
       {l.decisionPrinciple && (
         <section className="decision-principle">
           <h2>迷ったときの 1 行判断原則</h2>
@@ -424,9 +441,19 @@ export function Explanation({ lesson: l }: { lesson: LessonData }) {
           )}
         </section>
       ))}
+      {!!l.decisionCases?.length && (
+        <section>
+          <h2>{l.decisionCasesTitle ?? '具体的な場面別の使い分け'}</h2>
+          <SemanticTable
+            caption={l.decisionCasesTitle ?? '具体的な場面別の使い分け'}
+            headers={['具体的な場面', '選ぶ設計・宛先', 'なぜそこか（別の選択肢だと何が困るか）']}
+            rows={l.decisionCases.map((c) => [c.situation, c.choice, c.whyAndTradeoff])}
+          />
+        </section>
+      )}
       {!!l.boundaryQa?.length && (
         <section>
-          <h2>よくある疑問・境界ケース・間違いやすいポイント</h2>
+          <h2>迷いやすい境界ケース</h2>
           {l.boundaryQa.map((item) => (
             <Disclosure key={item.question} title={'Q. ' + item.question}>
               <CopyText text={item.answer} />
@@ -435,9 +462,11 @@ export function Explanation({ lesson: l }: { lesson: LessonData }) {
           ))}
         </section>
       )}
-      <Disclosure title="条件が変わると答えが反転するポイント" defaultOpen>
-        <CopyText text={l.flipCondition} />
-      </Disclosure>
+      {l.flipCondition && (
+        <Disclosure title="条件が変わると答えが反転するポイント" defaultOpen>
+          <CopyText text={l.flipCondition} />
+        </Disclosure>
+      )}
       {!!screens.length && (
         <Disclosure title="設定画面を見る（GCP Console）" defaultOpen={hasCaptured}>
           <ConsoleScreenGallery screens={screens} />
