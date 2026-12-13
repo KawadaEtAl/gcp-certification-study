@@ -106,10 +106,10 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     lessons: ['w01-p1', 'w01-p2', 'w03-p3', 'w03-p4'],
     aliases: ['200', '401', '403', 'Permission Denied', '認可エラー'],
     summary:
-      'HTTP の応答番号。200 は成功、202 は受付、204 は成功で本文なし。400 は不正な要求、401 は認証が必要、403 はアクセス拒否、404 は見つからない、409 は競合、412 は前提条件の不一致、429 は要求過多、500 は内部エラー、503 は一時的な利用不能を示します。',
-    analogy: '同じ拒否でも、受付が入館を断った場合と、入館後に書庫の管理者が閲覧を断った場合があります。',
+      'HTTP 通信の結果を伝える 3 桁の応答番号。`200` は成功、`202` は受付済み（完了は非同期）、`204` は成功（本文なし）。`400` は不正な要求、`401` は認証が必要、`403` はアクセス拒否、`404` は対象なし、`409` は状態競合、`412` は前提条件の不一致、`429` は要求過多、`500` はサーバー内部エラー、`503` は一時的な利用不能を示す。',
+    analogy: '同じ拒否（`403`）でも、ビルの受付が入館を断った場合と、入館後に書庫の管理者が閲覧を断った場合では原因が違う。',
     examPoint:
-      '403 だけでは認証の成否や拒否した場所を特定できません。呼び出し側、URL、拒否したサービスの記録を照合します。',
+      '`403` という番号だけでは認証の成否も拒否した場所も特定できない（なお Cloud Run の入口 IAM は未認証アクセスにも `403` を返す）。呼び出し元・宛先 URL・拒否を返したサービスのログを突き合わせて切り分ける。',
     relatedIds: ['run-invoker', 'runtime-sa', 'control-data-plane'],
   },
   {
@@ -909,7 +909,7 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     analogy:
       '展示室のパネルを営業中に 1 枚ずつ貼り替えるのではなく、別室で新展示を丸ごと組み上げて検品し、開館前に案内板の矢印（ポインタ）だけを一瞬で新室へ切り替える運用。',
     examPoint:
-      '公開先を戻すには、旧版一式が残り、読み手がその版を扱えることが前提です。受付時に版を固定した依頼には、その版を使います。',
+      '読み込み途中の中途半端なデータ混在を防ぎ、異常時はポインタを旧版へ戻せる（ただし旧版一式が残っており、読み手がその版を扱えることが前提）。受付時に版を固定した非同期依頼には、当時の世代をそのまま使う。',
     relatedIds: ['object-versioning', 'firestore-document-model', 'rollback'],
   },
   {
@@ -995,7 +995,7 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     lessons: ['w03-p0', 'w03-p3', 'w03-p4'],
     aliases: ['At-Least-Once', '少なくとも1回', '重複配信', '曖昧なタイムアウト', '成否不明のタイムアウト', 'Exactly-Once'],
     summary:
-      '分散システムで依頼を取りこぼさないよう、成功応答を確認できないときに再試行設定に従って同じメッセージやタスクを再送する配信方式。ワーカーは処理に成功したのにネットワーク瞬断やタイムアウトで `200 OK` がキューへ戻らない状態（成否がわからないタイムアウト／いわゆる曖昧なタイムアウト）が起きると、キューは未完了と判断して同じ依頼をもう一度送る。',
+      '分散システムで依頼を取りこぼさないよう、成功応答を確認できないときに再試行設定に従って同じメッセージやタスクを再送する配信方式。ワーカーは処理に成功したのにネットワーク瞬断やタイムアウトで `200 OK` がキューへ戻らない状態（成否不明のタイムアウト）が起きると、キューは未完了と判断して同じ依頼をもう一度送る。',
     analogy:
       '電話で注文を伝えた直後に通話が切れ、相手がメモできたか分からないため、取りこぼしを防ぐためにもう一度かけ直して同じ注文を伝える状況。',
     examPoint:
@@ -1014,7 +1014,7 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     analogy:
       'エレベーターの「5 階」ボタンを 3 回押しても、エレベーターが 5 階に 3 回止まるわけではなく 1 回だけ止まる仕組み。',
     examPoint:
-      '保存だけなら依頼IDごとの条件付き新規作成が使えます。外部通知は送信先での重複排除や結果の照合も必要です。',
+      'データベースへの保存だけなら依頼 ID をキーにした条件付き新規作成（`create`）で重複を防げる。外部通知や決済が絡む場合は、送信先での冪等キー重複排除や先方履歴との照合まで組み合わせる。',
     relatedIds: ['at-least-once', 'task-dedup-vs-idempotency', 'lease-intent-receipt', 'atomic-transaction'],
   },
   {
@@ -1029,7 +1029,7 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     analogy:
       '受付窓口で「同じ番号の依頼書を 2 枚受け取らない」チェック（タスク名の重複チェック）だけでは、配達員が応答確認できず同じ 1 枚を 2 回届けたときの重複作業は防げない。作業室側の台帳照合（ワーカー冪等性）が必須。',
     examPoint:
-      '登録時はタスク名、配信後は業務上の依頼IDで重複を扱います。外部に送った結果は、その宛先でも同じIDを照合できるか確認します。',
+      'キューへの二重登録はタスク名で抑え、配信後の重複実行はワーカー側で業務上の依頼 ID を使って制御する二段構えが基本。外部 API へ送る場合は、その宛先でも同じ冪等 ID で重複排除・照合できるか確認する。',
     relatedIds: ['idempotency', 'at-least-once', 'cloud-tasks', 'lease-intent-receipt'],
   },
   {
@@ -1059,7 +1059,7 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     analogy:
       '話し中の電話を 1 秒おきに掛け直して回線をパンクさせるのではなく、1 分、2 分、4 分と間隔を広げながらかけ直す配慮。',
     examPoint:
-      'Cloud Tasks は HTTP 2xx 以外のすべてを再試行する。入力不正などの恒久エラーで `400 Bad Request` を返しても自動でリトライし続けるため、再試行しても直らないエラーは記録・通知した上で `200` で終了させるか、`maxAttempts` を適切に絞る。',
+      'Cloud Tasks は HTTP 2xx 以外のすべてを再試行する。入力不正などの恒久エラーで `400 Bad Request` を返しても自動でリトライし続けるため、再試行しても直らないエラーは原因を記録・隔離したうえで `2xx` で終了させる設計を検討する（キュー全体の `maxAttempts` を極端に絞ると、一時的な `503` 等の正常な再試行まで早期に打ち切られてしまう）。',
     relatedIds: ['cloud-tasks', 'http-status', 'at-least-once'],
   },
   {
@@ -1121,7 +1121,7 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     analogy:
       '作業が終わった担当者が、結果の長い報告書とは別に「完了（0）」か「異常あり（1）」の札を 1 枚だけ監督へ返す約束。',
     examPoint:
-      '通常の直列ビルドではテストが非ゼロで終了すれば後続は止まります。表示された文字と終了コードは独立しています。並列実行や失敗を許す設定は別途確認します。',
+      '通常の直列ビルドではテストが非ゼロで終了すれば後続ステップは止まる。画面に表示された文字と終了コードは独立しているため、失敗時に必ず非ゼロを返す必要がある（並列実行や失敗許容設定を使う場合は挙動を別途確認する）。',
     relatedIds: ['cloud-build-yaml-sa', 'cloud-run-service-vs-job', 'stdout-stderr'],
   },
   {
@@ -1136,7 +1136,7 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     analogy:
       '会社宛ての封筒（HTTP）が社員の机（コンテナ）へ届く前に、1 階の受付窓口（プロキシ）が封筒の表の入館証（認証ヘッダー）を確認し、受付番号（トレース ID）のシールを貼ってから中へ通す流れ。',
     examPoint:
-      '入口で拒否されるとアプリはその要求を記録できません。アプリに届き、トレースIDを取得できたら、所定の形式で記録して入口のログに関連付けます。',
+      '入口プロキシで拒否されたリクエストはコンテナへ届かないためアプリログに残らない。コンテナに到達して `X-Cloud-Trace-Context` からトレース ID を取得できた場合は、所定形式で構造化ログへ載せて入口ログと結び付ける。',
     relatedIds: ['request-vs-container-log', 'structured-logging', 'http-status', 'run-invoker'],
   },
   {
@@ -1147,11 +1147,11 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     lessons: ['w04-p3'],
     aliases: ['パーセンタイル', 'p50', 'p95', 'p99', 'カーディナリティ', '時系列', 'テール遅延'],
     summary:
-      '速い順に並べ、どの割合がその時間以下かを見る値です。ここでは件数×0.95を切り上げた順位が p95。100件なら95番目です。監視では分布から推定することもあります。カーディナリティは値の種類の多さで、ラベルの組み合わせが増えると時系列も増えます。',
+      'パーセンタイルは全リクエストを応答が速い順に並べ、「全体の何 % までがその時間以下に収まっているか」を見る指標（本教材では件数 × `0.95` を切り上げた順位を `p95` とし、100 件なら 95 番目。実運用では分布データから推定することもある）。カーディナリティはメトリクスラベルが取り得る値の種類の多さで、ラベルの組み合わせが増えるほど時系列（折れ線）の本数も増える。',
     analogy:
-      '100人中95人がすぐ案内されても、残りの5人は長く待ったかもしれません。',
+      '100 人中 95 人がすぐ案内されても、残りの 5 人は長く待たされているかもしれない。',
     examPoint:
-      '遅い5件が p95 に表れないことがあります。必要に応じて p99 や目標時間を超えた件数も確認します。',
+      '遅い 5 件が `p95` に表れないことがあるため、要件に応じて `p99` や「目標時間を超えた件数／割合」も確認する。また `request_id` のような高カーディナリティ値をメトリクスラベルへ入れると時系列数が爆発するため、ラベルは低カーディナリティ項目に絞る。',
     relatedIds: ['cloud-monitoring', 'log-based-metrics'],
   },
   {
@@ -1166,7 +1166,7 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     analogy:
       'WORM は「一度入れて鍵を壊したタイムロック金庫」、SIEM は「会社中の防犯カメラとドアセンサーの警報が 1 つの警備室モニターへ集まる仕組み」。',
     examPoint:
-      'Cloud Storage に転送しただけでは保護されません。保持ポリシーとロックを検討します。外部監視には Pub/Sub と購読側の連携を用意します。',
+      'Cloud Storage へログを転送しただけでは管理者による削除を防げない。WORM 保護には保持ポリシーの設定とロックを組み合わせ、外部 SIEM 連携には Pub/Sub と購読側の仕組みを用意する。',
     relatedIds: ['log-router-sink', 'cloud-audit-logs', 'pubsub', 'cloud-storage'],
   },
 
@@ -1194,11 +1194,11 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     lessons: ['w04-p0', 'w04-p1'],
     aliases: ['cloudbuild.yaml', '専用ビルドSA', 'CLOUD_LOGGING_ONLY', 'defaultLogsBucketBehavior', '/workspace'],
     summary:
-      'Cloud Build は設定に従ってステップを実行し、同一ビルド内では /workspace を共有します。専用ビルド SA にはソースの読取と成果物の保存に必要な権限を与えます。ログを Cloud Logging だけに送るなら CLOUD_LOGGING_ONLY と roles/logging.logWriter を使います。',
+      '`cloudbuild.yaml` に定義した各ステップを別々のコンテナで実行し、同一ビルド内では作業ディレクトリ `/workspace` を共有するマネージド CI。ユーザー管理の専用ビルド SA にはソース読み取りと Artifact Registry 書き込みに必要な最小権限を与え、ビルドログを Cloud Logging だけに送る場合は `options.logging: CLOUD_LOGGING_ONLY` と `roles/logging.logWriter` を指定する。',
     analogy:
       '設計図（`cloudbuild.yaml`）に沿って検品・梱包・入庫を自動実行する製造ライン。作業員（専用ビルド SA）には倉庫への入庫権と作業日報の記入権だけを渡し、店舗の金庫の鍵は持たせない。',
     examPoint:
-      '検査の失敗を許さない直列実行にし、成功後に保存したイメージのダイジェストを次工程に渡します。',
+      'テストステップを前に置いた直列実行で失敗時に確実に止め、成功後に保存したイメージの不変ダイジェスト（`@sha256:...`）を次工程へ渡す。',
     relatedIds: ['cloud-build', 'artifact-registry', 'tag-vs-digest', 'service-agent-vs-user-sa', 'act-as'],
   },
   {
@@ -1213,7 +1213,7 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     analogy:
       'フリーメモ帳に殴り書きする代わりに、日時・重要度・伝票番号・事象の欄が揃った定型伝票で記録することで、あとから 1 秒で絞り込める状態にする工夫。',
     examPoint:
-      '秘密値を含めず、JSON に event などの項目を残します。文字列として一行に収まっていても、JSON として正しい形式でなければ項目で検索できません。',
+      'トークン・秘密値・生の個人情報（PII）はログへ書かず、JSON に `event` などの安定した項目を残す。1 行に収まっていても JSON 構文が壊れていると項目指定での検索やメトリクス集計が効かない。',
     relatedIds: ['request-vs-container-log', 'log-based-metrics', 'release-triage-verification'],
   },
   {
@@ -1224,11 +1224,11 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     lessons: ['w04-p2', 'w04-p4'],
     aliases: ['リクエストログ', 'コンテナログ', 'stdout', 'stderr', 'requests'],
     summary:
-      'Cloud Run の requests は HTTP 要求についての自動記録です。stdout と stderr にはコンテナ内のプログラムが書き出した内容が残ります。',
+      'Cloud Run が出力する 2 層のログ。`run.googleapis.com/requests` は入口プロキシが全 HTTP リクエストについて自動記録するログ（URL・ステータス・遅延など）で、`stdout` / `stderr` はコンテナ内のアプリが出力した内容が残るログ。',
     analogy:
       'ビルの受付ゲート通過記録（リクエストログ）と、各部署の室内作業メモ（コンテナログ）。受付ゲートで追い返された来客は室内メモには一切残らない。',
     examPoint:
-      'アプリログが空でも未到達とは限りません。検索条件、除外、到着遅延、アプリでの出力有無も調べます。',
+      '入口で拒否されると `stdout` には残らないが、アプリログの検索結果が空である事実だけでは未到達と断定できない。検索条件・除外フィルタ・到着遅延・アプリの出力有無と `requests` ログを照合して切り分ける。',
     relatedIds: ['structured-logging', 'http-status', 'run-invoker', 'release-triage-verification'],
   },
   {
@@ -1239,11 +1239,11 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     lessons: ['w04-p0', 'w04-p2'],
     aliases: ['監査ログ', 'Admin Activity', 'Data Access', 'System Event', 'Policy Denied', '_Required', '_Default'],
     summary:
-      '「誰が・いつ・どこで・何をしたか」を記録する監査ログ 4 種。① Admin Activity（設定変更）と ② System Event（Google 側自動操作）は常に有効・無効化不可・無料で `_Required` バケットに 400 日保持。③ Data Access（データ読み書き）は BigQuery を除き既定無効で必要なサービスのみ有効化し、④ Policy Denied とともに `_Default` バケット（既定 30 日・1〜3650 日変更可）へ入る。',
+      '「誰が・いつ・どこで・何をしたか」を記録する監査ログ 4 種。① Admin Activity（設定変更）と ② System Event（Google 側自動操作）は常に有効・無効化不可・無料で `_Required` バケットに 400 日保持。③ Policy Denied（セキュリティポリシー拒否）も既定有効で `_Default` バケットへ入る。④ Data Access（データ読み書き）は BigQuery など一部を除き既定無効で必要なサービスのみ有効化し、`_Default` バケット（既定 30 日・1〜3650 日変更可）へ入る。',
     analogy:
       '金庫の鍵設定変更（Admin Activity）は常時 400 日無料で自動録画。書類の閲覧履歴（Data Access）は量が多いので必要な部屋だけスイッチを入れて録画する運用。',
     examPoint:
-      '「Data Access は既定無効（BigQuery 除く）」「`_Required` は 400 日固定・除外不可」「400 日超の保管や改ざん防止は GCS シンク＋保持ポリシーロック」の 3 点が超頻出。',
+      '「Data Access は BigQuery など一部を除き既定無効」「`_Required` は 400 日固定・除外不可」「400 日超の保管や改ざん防止は GCS シンク＋保持ポリシーロック」の 3 点が超頻出。',
     relatedIds: ['log-router-sink', 'structured-logging', 'least-privilege'],
   },
   {
@@ -1314,7 +1314,7 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     lessons: ['w04-p0', 'w04-p4'],
     aliases: ['リリース検証', '障害切り分け', '復旧観測', '止血', '切り戻し確認'],
     summary:
-      '呼び出し側の結果とリクエストログ、アプリ内の処理、下流の応答や処理能力を照合します。安全に戻せる旧版へ配分を変更した後は、反映後の新規要求と既に始まっていた処理を区別します。',
+      '呼び出し側の結果・入口リクエストログ・アプリログ・下流の応答と処理能力を突き合わせて障害の層を特定する手順。新版固有の異常と確認でき、旧版のデータ互換性も安全なら再ビルドせず配分を旧版 100% へ戻し、反映後の新規リクエストと処理中・タグ経由の要求を区別して復旧を確定する。',
     analogy:
       '急病の患者に対し、まず止血（旧版へ切り戻し）してバイタルサイン（メトリクス・ログ・疎通）が安定したのを確認してから、落ち着いて精密検査（コード修正）へ進む救急手順。',
     examPoint:
