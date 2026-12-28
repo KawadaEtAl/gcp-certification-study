@@ -87,6 +87,7 @@ const WEEK_ART: Record<number, [ArtName, ArtName, ArtName]> = {
   2: ['image', 'identity', 'job'],
   3: ['bucket', 'document-db', 'queue'],
   4: ['build', 'audit', 'metrics'],
+  5: ['vpc', 'firewall', 'router'],
 };
 
 type Marks = Record<string, boolean>;

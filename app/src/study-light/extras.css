@@ -1016,3 +1016,31 @@
     min-block-size: 44px;
   }
 }
+
+/* Week 5: Structural SVG diagram layout */
+:where(.study-light) .w5-viz-root {
+  display: grid;
+  gap: 0;
+}
+:where(.study-light) .w5-canvas {
+  padding: 20px 18px 16px;
+}
+:where(.study-light) .w5-controls {
+  margin-bottom: 14px;
+}
+:where(.study-light) .w5-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-width: 100%;
+}
+@media (max-width: 720px) {
+  :where(.study-light) .w5-canvas {
+    padding: 14px 8px 12px;
+  }
+  :where(.study-light) .w5-controls .options button {
+    font-size: 12.5px;
+    min-height: 36px;
+    padding: 0 12px;
+  }
+}

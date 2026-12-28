@@ -18,7 +18,12 @@ export type LessonId =
   | 'w04-p1'
   | 'w04-p2'
   | 'w04-p3'
-  | 'w04-p4';
+  | 'w04-p4'
+  | 'w05-p0'
+  | 'w05-p1'
+  | 'w05-p2'
+  | 'w05-p3'
+  | 'w05-p4';
 
 export type InspectorTabId = 'quiz' | 'step' | 'deepdive' | 'lab';
 
@@ -31,6 +36,7 @@ export type GlossaryCategoryId =
   | 'w02'
   | 'w03'
   | 'w04'
+  | 'w05'
   | 'overview';
 
 export interface GlossaryTerm {
@@ -200,7 +206,12 @@ export interface LessonData {
     | 'ビルド・CI'
     | 'ログ・監査'
     | '監視・アラート'
-    | 'リリース検証';
+    | 'リリース検証'
+    | 'ネットワーク基礎・全体図'
+    | 'VPC・サブネット'
+    | 'ルート・FW'
+    | 'PGA・Cloud NAT'
+    | 'Cloud Run 接続';
   shortTitle: string;
   title: string;
   tagline: string;

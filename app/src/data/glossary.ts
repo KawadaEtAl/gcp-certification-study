@@ -9,6 +9,7 @@ export const GLOSSARY_CATEGORY_LABELS: Record<GlossaryCategoryId, string> = {
   w02: '第2週・Run/AR',
   w03: '第3週・保管/状態/非同期',
   w04: '第4週・Build/Log/監視',
+  w05: '第5週・VPC/FW/NAT',
   overview: '全体像',
 };
 
@@ -829,14 +830,14 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     term: 'VPC',
     subtitle: 'Virtual Private Cloud',
     category: 'overview',
-    lessons: ['w00-overview'],
+    lessons: ['w00-overview', 'w05-p0', 'w05-p1'],
     aliases: ['ネットワーク', 'サブネット', 'ファイアウォール'],
     summary:
-      'Google Cloud 上に作る自分専用の仮想ネットワーク空間。サブネット・ルート・ファイアウォールで通信経路と許可を制御する。',
-    analogy: '自社ビル専用の構内 LAN とセキュリティゲート。',
+      'Google Cloud 上に作る自分専用の仮想ネットワーク空間。グローバルな論理ネットワークであり、その中にリージョナルなサブネットや、グローバルなルート・ファイアウォールを配置して通信経路と許可を制御する。',
+    analogy: '世界中に拠点（リージョン）を持つ自社専用の構内ネットワーク。',
     examPoint:
-      '第 5〜6 週のメインテーマ。公開入口とプライベート通信経路を区別して設計する。',
-    relatedIds: ['gke-gce'],
+      'VPC 自体はグローバルリソース。同一 VPC 内の別リージョンサブネット同士は自動サブネットルートでプライベート IP のまま到達できる（宛先 FW の許可は別途必要）。本番では IP 衝突を避けるためカスタムモードが推奨される。',
+    relatedIds: ['vpc-subnet-cidr', 'vpc-routes', 'vpc-firewall', 'gke-gce'],
   },
   {
     id: 'terraform',
@@ -1321,6 +1322,157 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
       '`update-traffic` コマンドの成功だけでは復旧完了にならない。トラフィック 0% でも生きている `--tag` URL の扱いや、切り戻しても直らないデータ破損の切り分けまで含めて運用設計する。',
     relatedIds: ['request-vs-container-log', 'rollback', 'revision-tag', 'cloud-monitoring'],
   },
+  // 第5週：VPC ネットワーク基礎・一段下の前提語
+  {
+    id: 'dns-tcp-http-layer',
+    term: 'DNS・TCP 接続（送信元/宛先ポート）・HTTP の層',
+    subtitle: 'DNS Resolution, TCP 4-Tuple (Src/Dst IP:Port) & HTTP',
+    category: 'w05',
+    lessons: ['w05-p0', 'w05-p2', 'w05-p3'],
+    aliases: ['DNS', 'TCP', 'ポート番号', '送信元ポート', '待ち受け', 'タイムアウト', 'Connection refused'],
+    summary:
+      'アプリが `https://...` へアクセスするときは、① DNS で名前を IP アドレスへ変換し、② クライアント側の一時ポート（例：`51234`）からサーバー側の待ち受けポート（例：`443` や `8080`）へ TCP 接続を張り、③ その上で TLS と HTTP をやり取りする。途中で失敗すると層ごとに症状が変わる。',
+    analogy:
+      '① 電話帳で番号を調べる（DNS）→ ② 相手ビルの指定内線へ回線を繋ぐ（TCP・ポート）→ ③ 用件を話す（HTTP）。応答がなく呼び出し続けるのがタイムアウト、相手側から直ちに接続を断られる（TCP 接続は成立していない）のが接続拒否、受付が出た上で入室を断られるのが HTTP 403。',
+    examPoint:
+      'ファイアウォール破棄（タイムアウト）、サーバーのポート未待ち受け（Connection refused）、入口やアプリ到達後の拒否（HTTP 403/404）は観測症状が異なる。症状から止まった層を切り分ける。',
+    relatedIds: ['http-status', 'vpc-firewall', 'cloud-nat'],
+  },
+  {
+    id: 'cidr-ip-address',
+    term: 'IP アドレス（プライベート／パブリック）と CIDR',
+    subtitle: 'IPv4 Private/Public Addresses & CIDR Prefix Length',
+    category: 'w05',
+    lessons: ['w05-p0', 'w05-p1', 'w05-p2'],
+    aliases: ['IPアドレス', 'CIDR', 'RFC 1918', 'プライベートIP', 'パブリックIP', '/24', '/26', '/32', '0.0.0.0/0'],
+    summary:
+      'IPv4 は 8 ビット（`0〜255`）× 4 区切り（4 オクテット）＝32 ビットの住所。インターネット全体で一意な「パブリック IP」と、社内や VPC 内部で自由に使える「プライベート IP（RFC 1918：`10.0.0.0/8` 等）」に分かれる。CIDR 表記の `/N` は上位 N ビットが固定で残り `32 - N` ビットが可変であることを表す（`/16`＝第 1・第 2 オクテット固定で 65,536 個、`/24`＝第 1〜第 3 オクテット固定で 256 個、`/26`＝64 個、`/32`＝1 個の IPv4 アドレス、`0.0.0.0/0`＝全 IPv4 アドレスとの一致）。',
+    analogy:
+      'パブリック IP は世界中から郵便が届く住所、プライベート IP は自社ビルの中だけで通じる内線番号。`/24` や `/26` は「どの番地からどの番地までを一区画として確保するか」の区画幅。',
+    examPoint:
+      '`0.0.0.0/0` は「すべての IPv4 アドレスに一致する範囲」を意味するだけで、インターネット到達を保証するものではない。また `/26`→`/25` のように拡張するときは CIDR の 2 進数境界に従う。',
+    relatedIds: ['vpc-subnet-cidr', 'vpc-routes', 'cloud-nat'],
+  },
+  {
+    id: 'vpc-subnet-cidr',
+    term: 'サブネット・予約 4 IP・カスタムモード VPC',
+    subtitle: 'Regional Subnet, 4 Reserved IPs & Custom Mode VPC',
+    category: 'w05',
+    lessons: ['w05-p1', 'w05-p4'],
+    aliases: ['サブネット', '予約IP', 'カスタムモード', '自動モード', 'Auto mode', 'Custom mode'],
+    summary:
+      'グローバルな VPC の中にリージョン単位で作る IP アドレス区画（1 リージョンに複数作成可、同一リージョン内の全ゾーンにまたがる）。プライマリ IPv4 範囲では先頭 2 個（ネットワーク・デフォルトゲートウェイ）と末尾 2 個（Google 予約・ブロードキャスト）の計 4 個が予約される。無停止での拡張は可能だが縮小や範囲変更は不可。',
+    analogy:
+      '同じ会社（グローバル VPC）の東京支社（リージョン）に割り当てた内線番号ブロック。番号帯の最初 2 つと最後 2 つは交換機用に予約され、社員へは間の番号を配る。',
+    examPoint:
+      '本番環境では将来のオンプレミス接続や VPC ピアリングでの IP 重複を防ぐためカスタムモードが推奨される。また `10.10.1.0/24` を `/23` へ広げると左側の `10.10.0.0/23` を取り込むなど、CIDR 境界と隣接衝突に注意する。',
+    relatedIds: ['vpc', 'cidr-ip-address', 'direct-vpc-egress'],
+  },
+  {
+    id: 'vpc-routes',
+    term: 'VPC ルートと最長プレフィックス一致',
+    subtitle: 'Subnet Routes, Custom Static Routes & Longest Prefix Match',
+    category: 'w05',
+    lessons: ['w05-p1', 'w05-p2', 'w05-p3'],
+    aliases: ['ルート', 'ルーティング', 'サブネットルート', '最長一致', 'default-internet-gateway'],
+    summary:
+      'パケットの宛先 IP を見て次の転送先（ネクストホップ）を決める経路表。サブネット作成時に自動生成される「サブネットルート」と、インターネット向けの既定ルート（`0.0.0.0/0 → default-internet-gateway`）、手動で作る「カスタム静的ルート」などがある。通常のサブネットルートはカスタムルートより優先され、既存サブネットの範囲と同じ、またはその内側に収まる静的ルートは作成できない。',
+    analogy:
+      '郵便局の仕分け表。「東京都全域は A 行き」「東京都港区は B 行き」の両方に当てはまる宛先なら、より詳しい住所（狭い範囲）の B 行きが優先される。',
+    examPoint:
+      '適用可能な同種のカスタム静的ルート同士は、優先度番号より先に「最長プレフィックス一致（より狭い範囲）」で選ばれ、同じプレフィックス長なら優先度番号が小さい方が勝つ。また「ルートがあること」と「外部 IP なし VM が外へ出て戻れること」は別問題。',
+    relatedIds: ['vpc-subnet-cidr', 'private-google-access', 'cloud-nat'],
+  },
+  {
+    id: 'vpc-firewall',
+    term: 'VPC ファイアウォール（暗黙ルール・優先度・ステートフル）',
+    subtitle: 'Distributed Stateful VPC Firewall Rules',
+    category: 'w05',
+    lessons: ['w05-p0', 'w05-p2', 'w05-p4'],
+    aliases: ['ファイアウォール', 'FW', '暗黙ルール', 'ステートフル', 'ネットワークタグ', 'ターゲットSA'],
+    summary:
+      'VPC レベルで定義し、各 VM のネットワークインターフェース（NIC）で分散評価されるステートフルなパケット制御。すべての VPC に優先度 `65535` の暗黙ルール（Ingress 全拒否・Egress 全許可、削除不可）があり、優先度番号が小さいルール（`0〜65534`）が先に効く。同順位では DENY が ALLOW に勝つ。',
+    analogy:
+      'ビルの中央に 1 つだけある関所ではなく、各部屋のドア（VM の NIC）ごとに置かれた入退室ガードマン。許可して入れた相手への返答は自動で通すが、相手からの新規入室は別の審査になる。',
+    examPoint:
+      '送信元タグ／ターゲットタグ／送信元 SA／ターゲット SA の 4 つを区別する（送信元タグ・送信元 SA は同一 VPC 内の Ingress のみ対応、タグと SA は同一ルール併用不可）。FW の SA 指定は VM に紐づく身元での識別であり、HTTP の Bearer トークン検証ではない。またカスタム VPC には `default-allow-internal` は自動作成されない。',
+    relatedIds: ['dns-tcp-http-layer', 'iap-tcp-forwarding', 'direct-vpc-egress'],
+  },
+  {
+    id: 'iap-tcp-forwarding',
+    term: 'IAP TCP 転送（外部 IP なし VM への SSH）',
+    subtitle: 'Identity-Aware Proxy TCP Forwarding (35.235.240.0/20)',
+    category: 'w05',
+    lessons: ['w05-p2'],
+    aliases: ['IAP', '35.235.240.0/20', 'SSH', 'OS Login', 'iap.tunnelResourceAccessor'],
+    summary:
+      'VM に外部 IP や踏み台サーバーを付けずに、Google の Identity-Aware Proxy を経由して SSH（`tcp:22`）などの TCP 接続を安全にトンネルする仕組み。',
+    analogy:
+      '外部玄関（パブリック IP）を塞いだまま、本人確認付きの専用地下通路（IAP）を通して管理室へ入る運用。',
+    examPoint:
+      '成功には ① 利用者が IAP トンネルを開く IAM（`roles/iap.tunnelResourceAccessor`）、② 送信元 `35.235.240.0/20` → `tcp:22` の Ingress FW、③ OS ログイン権限（OS Login 等）、④ VM 側の sshd 待ち受け、の 4 条件がすべて必要。',
+    relatedIds: ['vpc-firewall', 'iam', 'dns-tcp-http-layer'],
+  },
+  {
+    id: 'private-google-access',
+    term: 'Private Google Access（PGA）',
+    subtitle: 'Subnet-Level Private Access to Google APIs',
+    category: 'w05',
+    lessons: ['w05-p3', 'w05-p4'],
+    aliases: ['PGA', 'Private Google Access', 'Google API'],
+    summary:
+      '外部 IP のない VM が、Google 内部ネットワークのまま Google API（Cloud Storage・BigQuery・Artifact Registry・`internal` 設定の Cloud Run 等）へ到達できるようにするサブネット単位の機能設定。独立したゲートウェイ装置ではない。',
+    analogy:
+      '外線契約（外部 IP や NAT）をしていない内線電話から、Google 社内専用ダイヤル（Google API）だけには直接掛けられるようにするフロア単位の設定スイッチ。',
+    examPoint:
+      '通常 `0.0.0.0/0 → default-internet-gateway` 等のルートを使うが、通信は Google 網内に留まる。さらにサブネット範囲に Public Cloud NAT を設定すると PGA は自動で有効化され、Google API 向け通信は NAT 変換されず PGA 経路を通る（もともと PGA OFF だったサブネットから NAT を削除する際は、事前にサブネットの PGA を明示的に ON にして確認する）。',
+    relatedIds: ['cloud-nat', 'vpc-routes', 'cloud-run-ingress'],
+  },
+  {
+    id: 'cloud-nat',
+    term: 'Cloud NAT と Cloud Router',
+    subtitle: 'Regional Outbound Public NAT & Control-Plane Cloud Router',
+    category: 'w05',
+    lessons: ['w05-p3', 'w05-p4'],
+    aliases: ['Cloud NAT', 'Public NAT', 'NAT', 'Cloud Router', '静的外部IP', '送信専用'],
+    summary:
+      '外部 IP を持たない VM や `all-traffic` 設定の Cloud Run が、一般インターネット（外部 SaaS やパッケージ取得など）へ送信するためのリージョナルなマネージド NAT。送信元 IP とポートの変換表を持ち、応答パケットだけを元の VM へ戻す。Cloud Router は NAT 設定を管理するコントロールプレーンであり、パケット自体の中継装置ではない。',
+    analogy:
+      '複数社員の内線（プライベート IP）を会社の代表番号（パブリック IP）へ付け替えて社外へ発信する電話交換機。通話中の返答は元の内線へ戻るが、社外から代表番号へ新規にかけても特定の内線には直接繋がらない。',
+    examPoint:
+      '送信専用であり、外部からの未承諾の新規接続（Webhook 等）は受けられない。相手先が送信元 IP 許可リストを求める場合は静的外部 IP を手動割り当てする。削除時は NAT 削除後に手動予約した静的外部 IP も別途解放しないと未使用課金が続く。',
+    relatedIds: ['private-google-access', 'direct-vpc-egress', 'dns-tcp-http-layer'],
+  },
+  {
+    id: 'cloud-run-ingress',
+    term: 'Cloud Run の受信制御（Ingress）',
+    subtitle: 'Cloud Run Ingress (all / internal / internal-and-cloud-load-balancing)',
+    category: 'w05',
+    lessons: ['w05-p0', 'w05-p4'],
+    aliases: ['Ingress', 'ingress=internal', 'Google Frontend', '受信制御'],
+    summary:
+      'Cloud Run への HTTP リクエストをどの経路から受け入れるかを Google Frontend（入口プロキシ）で制限する設定。`all`（すべて許可）、`internal`（同一プロジェクトの VPC ネットワークや一部サービスからのみ許可）、`internal-and-cloud-load-balancing` の 3 段階がある。',
+    analogy:
+      'ビルの正面玄関で「一般来客も通す（all）」か「社内連絡通路からの来客だけ通す（internal）」かを決める受付ルール。通過した後に社員証（IAM）を確認する。',
+    examPoint:
+      'VPC ファイアウォールは Cloud Run の受信には効かない。Ingress 拒否は条件によって 404 を返すことがあり、`internal` を通過しても認証が必要なサービスなら別途 IAM（`roles/run.invoker`）が必須。',
+    relatedIds: ['direct-vpc-egress', 'run-invoker', 'private-google-access'],
+  },
+  {
+    id: 'direct-vpc-egress',
+    term: 'Cloud Run の Direct VPC Egress',
+    subtitle: 'Direct VPC Egress (private-ranges-only vs all-traffic)',
+    category: 'w05',
+    lessons: ['w05-p0', 'w05-p1', 'w05-p4'],
+    aliases: ['Direct VPC Egress', 'private-ranges-only', 'all-traffic', 'VPC Egress'],
+    summary:
+      'Cloud Run のコンテナから VPC 内のプライベートリソース（VM や内部 DB など）へ直接送信するための仕組み。VPC サブネット（最低 `/26`）から一時プライベート IP を借りて通信する。`private-ranges-only`（既定）ではプライベート宛先のみ VPC へ流し、`all-traffic` では一般公開 IP 宛ても含め全送信を VPC へ流す。',
+    analogy:
+      '正面受付（Google Frontend）とは別に、Cloud Run の裏口から社内専用道路（VPC サブネット）へ社用車を乗り入れさせる専用出口。',
+    examPoint:
+      '宛先 VM の Ingress FW で Cloud Run を許可するとき、送信元に指定できるのはサブネット CIDR のみ（Cloud Run のタグや SA は非対応）。また `all-traffic` で一般外部へ出るには、代替の外部送信プロキシ等がない VPC 構成では Public Cloud NAT が必要。Egress 設定変更は同一イメージのまま新リビジョンを作り、削除後のサブネット削除は 1〜2 時間待つ場合がある。',
+    relatedIds: ['cloud-run-ingress', 'cloud-nat', 'vpc-subnet-cidr', 'revision'],
+  },
 ];
 
 /**
@@ -1347,6 +1499,11 @@ export const LESSON_KEY_TERM_IDS: Record<LessonId, string[]> = {
   'w04-p2': ['stdout-stderr', 'http-header-proxy', 'structured-logging', 'request-vs-container-log', 'cloud-audit-logs', 'log-router-sink', 'worm-siem'],
   'w04-p3': ['percentile-cardinality', 'cloud-monitoring', 'log-based-metrics', 'alert-uptime-slo', 'structured-logging'],
   'w04-p4': ['release-triage-verification', 'stdout-stderr', 'http-header-proxy', 'request-vs-container-log', 'rollback', 'revision-tag', 'cloud-monitoring'],
+  'w05-p0': ['dns-tcp-http-layer', 'cidr-ip-address', 'vpc', 'cloud-run-ingress', 'direct-vpc-egress', 'vpc-firewall', 'http-status'],
+  'w05-p1': ['vpc', 'vpc-subnet-cidr', 'cidr-ip-address', 'vpc-routes', 'direct-vpc-egress'],
+  'w05-p2': ['vpc-routes', 'vpc-firewall', 'iap-tcp-forwarding', 'dns-tcp-http-layer', 'cidr-ip-address'],
+  'w05-p3': ['private-google-access', 'cloud-nat', 'vpc-routes', 'dns-tcp-http-layer', 'cloud-storage'],
+  'w05-p4': ['cloud-run-ingress', 'direct-vpc-egress', 'cloud-nat', 'private-google-access', 'vpc-firewall', 'vpc-subnet-cidr', 'revision', 'tag-vs-digest'],
 };
 
 export function getGlossaryTermById(id: string): GlossaryTerm | undefined {

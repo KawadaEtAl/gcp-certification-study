@@ -4,6 +4,7 @@ import { WEEK00_LESSON, WEEK01_LESSONS } from '../../data/week01';
 import { WEEK02_LESSONS } from '../../data/week02';
 import { WEEK03_LESSONS } from '../../data/week03';
 import { WEEK04_LESSONS } from '../../data/week04';
+import { WEEK05_LESSONS } from '../../data/week05';
 import { Week0Overview } from './Week0Overview';
 import { Permissions } from './Permissions';
 import { Hierarchy } from './Hierarchy';
@@ -19,6 +20,13 @@ import {
   CloudMonitoringViz,
   ReleaseVerificationViz,
 } from './Week4Patterns';
+import {
+  Week5ConnectionMapViz,
+  VpcSubnetCidrViz,
+  RouteFirewallStatefulViz,
+  PgaCloudNatViz,
+  CloudRunAsymmetricVpcViz,
+} from './Week5Patterns';
 import type { Unit } from '../ui/Shell';
 
 const ALL_LESSONS: LessonData[] = [
@@ -27,6 +35,7 @@ const ALL_LESSONS: LessonData[] = [
   ...WEEK02_LESSONS,
   ...WEEK03_LESSONS,
   ...WEEK04_LESSONS,
+  ...WEEK05_LESSONS,
 ];
 
 const questions: Partial<Record<LessonData['id'], string>> = {
@@ -50,6 +59,11 @@ const questions: Partial<Record<LessonData['id'], string>> = {
   'w04-p2': '画面のない Cloud Run の記録はどこに残り、今日作る転送設定で過去分も送れる？',
   'w04-p3': '20人中1人が2秒以上待っても p95 が動かず、全体合算では新版の異常が薄まるのはなぜ？',
   'w04-p4': '旧版を100%に戻したあとも新版の500ログが見えるとき、本当に復旧したかどう確かめる？',
+  'w05-p0': 'IAM 権限は揃っているのに検索 VM へ繋がらないとき、タイムアウトと接続拒否と 403 でどこを切り分ける？',
+  'w05-p1': '同じ VPC の東京と米国の VM は VPN なしで届き、10.10.1.192/26 を /25 へ拡張できないのはなぜ？',
+  'w05-p2': '優先度 1000 で ALLOW と DENY が並んだらどちらが勝ち、応答パケットに逆方向ルールが要らないのはなぜ？',
+  'w05-p3': '外部 IP なし VM から GCS には Cloud NAT なしで届くのに、外部からの新規 Webhook を NAT で受けられないのはなぜ？',
+  'w05-p4': 'Cloud Run の受信に VPC FW が効かず、送信設定を変えると検索 VM には届いても外部 API に届かなくなるのはなぜ？',
 };
 
 function unit(
@@ -73,6 +87,7 @@ const releaseScope =
   '切り戻し時間や台数は説明用の例です。実際の反映時間・稼働台数・費用を保証するものではありません。';
 const deliveryScope = '図の時刻と試行回数は一例です。配信結果は宛先の応答と再試行設定で変わります。';
 const obsScope = '図の件数・遅延・保持条件は設計例です。実環境では各サービスの最新クォータと料金を確認してください。';
+const netScope = '図の IP 範囲・ポート・優先度は説明用の例です。実環境ではプロジェクトの CIDR 計画・クォータ・料金を確認してください。';
 
 export const units: Unit[] = [
   unit('w00-overview', () => <Week0Overview />),
@@ -99,4 +114,9 @@ export const units: Unit[] = [
   unit('w04-p2', CloudLoggingViz, obsScope),
   unit('w04-p3', CloudMonitoringViz, obsScope),
   unit('w04-p4', ReleaseVerificationViz, releaseScope),
+  unit('w05-p0', Week5ConnectionMapViz, netScope),
+  unit('w05-p1', VpcSubnetCidrViz, netScope),
+  unit('w05-p2', RouteFirewallStatefulViz, netScope),
+  unit('w05-p3', PgaCloudNatViz, netScope),
+  unit('w05-p4', CloudRunAsymmetricVpcViz, netScope),
 ];
