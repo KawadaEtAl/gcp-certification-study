@@ -926,8 +926,8 @@
   font-weight: 650;
   background: var(--surface);
   color: var(--ink);
-  width: 18%;
-  min-width: 7.5em;
+  width: 28%;
+  min-width: 10.5em;
 }
 :where(.study-light) .sl-table tbody tr:last-child th,
 :where(.study-light) .sl-table tbody tr:last-child td {
@@ -1017,30 +1017,4 @@
   }
 }
 
-/* Week 5: Structural SVG diagram layout */
-:where(.study-light) .w5-viz-root {
-  display: grid;
-  gap: 0;
-}
-:where(.study-light) .w5-canvas {
-  padding: 20px 18px 16px;
-}
-:where(.study-light) .w5-controls {
-  margin-bottom: 14px;
-}
-:where(.study-light) .w5-svg {
-  display: block;
-  width: 100%;
-  height: auto;
-  max-width: 100%;
-}
-@media (max-width: 720px) {
-  :where(.study-light) .w5-canvas {
-    padding: 14px 8px 12px;
-  }
-  :where(.study-light) .w5-controls .options button {
-    font-size: 12.5px;
-    min-height: 36px;
-    padding: 0 12px;
-  }
-}
+/* Week 5 uses StudyPlot (.study-plots) for mobile-first structural diagrams */

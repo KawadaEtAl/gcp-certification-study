@@ -88,14 +88,14 @@ const WEEK05_LAB_FILL_ITEMS: FillInBlankItem[] = [
 ];
 
 const WEEK05_LAB_GUIDE: LabGuideData = {
-  title: '第5週 最小実測ラボ：外部 IP なし VM と Cloud Run Direct VPC Egress の 8 段階検証',
+  title: '第5週 統合実測ラボ：外部 IP なし VM と Direct VPC Egress の 8 段階検証',
   sandboxSummary:
-    'Week 1〜4 で育てた `manual-api` の構成を壊さないよう、ラボ専用のカスタム VPC（`w5-vpc`）・サブネット（`10.50.1.0/26`）・外部 IP なし Debian VM（`w5-search-vm`）・最小 Python 検証 Cloud Run（`w5-probe-api`）を一時作成し、「条件を 1 つだけ変えて到達性と不変部分を観測する」8 段階の実測を行います。既存の `week01-manual-api` は削除対象外です。',
+    '※ 第 5 週 Part 0〜4 を一通り学んだあと、まとめて 1 回実施する統合ラボです（各 Part の途中では事前予測メモだけでも進められます）。\nWeek 1〜4 の `manual-api` を壊さないよう、専用のカスタム VPC（`w5-vpc`）・サブネット（`10.50.1.0/26`）・外部 IP なし Debian VM（`w5-search-vm`）・最小 Python Cloud Run（`w5-probe-api`）を一時作成し、条件を 1 つずつ変えて挙動を実測します。既存の `week01-manual-api` は削除対象外です。',
   predictions: [
     {
       id: 'p0-diag',
       question:
-        '【ステップ 0：既有知識チェック】① ブラウザや `curl` に `https://example.com/ok` を渡してからサーバーが HTTP 応答を返すまでに裏で起きる段階、② 同じ IP の 22 番には繋がるのに 8080 番に繋がらない原因候補、③ HTTP 403 が返った時点で「少なくとも成功している層」を、今の理解で一言ずつ書き出してください。',
+        '【ステップ 0：既有知識チェック】今の理解で次の 3 点を 1 行ずつ書き出してください。\n① ブラウザや `curl` に `https://example.com/ok` を渡してから応答が返るまでに裏で起きる段階\n② 同じ IP の 22 番には繋がるのに 8080 番に繋がらない原因候補\n③ HTTP 403 が返った時点で「少なくとも成功している層」',
       placeholder: '今の理解で ①〜③ をそれぞれ 1 行ずつメモ（曖昧な箇所は「？」のままで可）',
     },
     {
@@ -128,10 +128,10 @@ const WEEK05_LAB_GUIDE: LabGuideData = {
   fillInBlanksTitle: '穴埋めチェック（実機前に 6 つの境界を確認）',
   fillInBlanks: WEEK05_LAB_FILL_ITEMS,
   commandScopeLegend:
-    '【実行前提と安全ガード】① すべてのコマンドに `--project="$PROJECT_ID"` を明示し、API 有効化後に既存の `w5-*` リソース（VPC・VM・FW・Router・静的 IP・Cloud Run）が存在しないことを確認してから作成する（東京リージョンの `e2-micro` は無料枠対象外と見込む）。またラボでは簡略化のため VM と Cloud Run を 1 つの `/26` サブネットに同居させる（本番ではアクセス制御粒度のため専用サブネット分離を推奨）。② 必要な前提権限：操作者に Cloud Run デプロイ・呼び出し（`roles/run.invoker` 相当）／対象 SA への `iam.serviceAccountUser`（`actAs`）／Compute・VPC 管理／IAP トンネル（`roles/iap.tunnelResourceAccessor`）／OS Login または SSH 権限、ビルド SA に `roles/run.builder` 等があること。③ 外部 IP なし・NAT なしの VM では `apt install` が通らないため、Debian 12 同梱の `curl`・`python3` のみを使う。④ 一括貼り付けで後続行が SSH や対話プロンプトに吸われないよう、SSH に `</dev/null`、`deploy` に `--quiet` を付け、`curl` は終了コード（`rc`）と HTTP ステータス（`http_code`）を分けて記録する。',
+    '【実行前提と安全ガード】\n① プロジェクト明示と衝突防止：全コマンドに `--project="$PROJECT_ID"` を付け、既存 `w5-*` リソースが 0 件であることを確認してから作成します（東京の `e2-micro` は無料枠対象外と見込む）。簡略化のため VM と Cloud Run を 1 つの `/26` サブネットへ同居させます（本番では専用サブネット分離を推奨）。\n② 必要な前提権限：操作者に Cloud Run 配備・呼出（`roles/run.invoker` 相当）／対象 SA への `iam.serviceAccountUser`（`actAs`）／Compute・VPC 管理／IAP トンネル（`roles/iap.tunnelResourceAccessor`）／OS Login または SSH 権限、ビルド SA に `roles/run.builder` 等があること。\n③ パッケージ導入なし：外部 IP・NAT なしの VM では `apt install` が通らないため、Debian 12 同梱の `curl` と `python3` のみを使います。\n④ 貼り付け時の事故防止：SSH へ `</dev/null`、`deploy` へ `--quiet` を付け、`curl` は終了コード（`rc`）と HTTP ステータス（`http_code`）を分けて記録します。',
   minimalCommands: [
     {
-      title: 'Step 1：API 有効化・衝突ガード・カスタム VPC・サブネット・IAP FW・外部 IP なし VM を作成（PGA OFF・NAT なし）',
+      title: 'Step 1：VPC・サブネット・IAP FW・外部 IP なし VM を作成（PGA OFF）',
       scopeNote: '【ローカル端末】先に API を有効化して衝突確認を行い、既存 w5-* がゼロであることを確認してから作成する',
       purpose:
         'カスタム VPC `w5-vpc` と `/26` サブネット（PGA OFF）、IAP からの管理 SSH（`tcp:22`）許可ルール、外部 IP なしの標準 Debian 12 VM（`w5-search-vm`）を作成する。作成直後に IAP SSH でログインし、PGA OFF・NAT なしの初期状態（GCS・一般外部 `example.com` とも失敗）を観測する。',
@@ -142,52 +142,61 @@ export VPC=w5-vpc
 export SUBNET=w5-subnet-tokyo
 
 echo "Target project: $PROJECT_ID"
-gcloud services enable --project="$PROJECT_ID" \\
-  compute.googleapis.com iap.googleapis.com run.googleapis.com artifactregistry.googleapis.com cloudbuild.googleapis.com
+if [ -z "$PROJECT_ID" ]; then
+  echo "ABORT: PROJECT_ID is empty (run: gcloud config set project <YOUR_PROJECT_ID>)"
+else
+  gcloud services enable --project="$PROJECT_ID" \\
+    compute.googleapis.com iap.googleapis.com run.googleapis.com artifactregistry.googleapis.com cloudbuild.googleapis.com
 
-# 【衝突ガード】同名 w5-* リソースが 1 件でもあれば作成せず停止する（誤削除防止）
-EXISTING=$(
-  gcloud compute networks list --project="$PROJECT_ID" --filter="name='$VPC'" --format='value(name)'
-  gcloud compute instances list --project="$PROJECT_ID" --filter="name~'^w5-'" --format='value(name)'
-  gcloud compute firewall-rules list --project="$PROJECT_ID" --filter="name~'^w5-'" --format='value(name)'
-  gcloud compute routers list --project="$PROJECT_ID" --filter="name~'^w5-'" --format='value(name)'
-  gcloud compute addresses list --project="$PROJECT_ID" --filter="name~'^w5-'" --format='value(name)'
-  gcloud run services list --project="$PROJECT_ID" --region="$REGION" --filter="metadata.name~'^w5-'" --format='value(metadata.name)'
-)
-if [ -n "$EXISTING" ]; then echo "ABORT: existing w5-* resources found:"; echo "$EXISTING"; return 1 2>/dev/null || exit 1; fi
+  # 【衝突ガード】同名 w5-* リソースが 1 件でもあれば作成せず停止する（誤削除防止）
+  EXISTING=$(
+    gcloud compute networks list --project="$PROJECT_ID" --filter="name='$VPC'" --format='value(name)'
+    gcloud compute networks subnets list --project="$PROJECT_ID" --filter="name~'^w5-'" --format='value(name)'
+    gcloud compute instances list --project="$PROJECT_ID" --filter="name~'^w5-'" --format='value(name)'
+    gcloud compute disks list --project="$PROJECT_ID" --filter="name~'^w5-'" --format='value(name)'
+    gcloud compute firewall-rules list --project="$PROJECT_ID" --filter="name~'^w5-'" --format='value(name)'
+    gcloud compute routers list --project="$PROJECT_ID" --filter="name~'^w5-'" --format='value(name)'
+    gcloud compute addresses list --project="$PROJECT_ID" --filter="name~'^w5-'" --format='value(name)'
+    gcloud run services list --project="$PROJECT_ID" --region="$REGION" --filter="metadata.name~'^w5-'" --format='value(metadata.name)'
+  )
+  if [ -n "$EXISTING" ]; then
+    echo "ABORT: existing w5-* resources found:"
+    echo "$EXISTING"
+  else
+    gcloud compute networks create "$VPC" --project="$PROJECT_ID" --subnet-mode=custom
+    gcloud compute networks subnets create "$SUBNET" --project="$PROJECT_ID" \\
+      --network="$VPC" --region="$REGION" \\
+      --range=10.50.1.0/26 --no-enable-private-ip-google-access
 
-gcloud compute networks create "$VPC" --project="$PROJECT_ID" --subnet-mode=custom
-gcloud compute networks subnets create "$SUBNET" --project="$PROJECT_ID" \\
-  --network="$VPC" --region="$REGION" \\
-  --range=10.50.1.0/26 --no-enable-private-ip-google-access
+    # 管理用 SSH（22 番）は IAP 範囲のみ許可。検証で 22 番は絶対に DENY しない
+    gcloud compute firewall-rules create w5-allow-iap-ssh --project="$PROJECT_ID" \\
+      --network="$VPC" --direction=INGRESS --action=ALLOW --priority=1000 \\
+      --source-ranges=35.235.240.0/20 --rules=tcp:22 --target-tags=w5-vm
 
-# 管理用 SSH（22 番）は IAP 範囲のみ許可。検証で 22 番は絶対に DENY しない
-gcloud compute firewall-rules create w5-allow-iap-ssh --project="$PROJECT_ID" \\
-  --network="$VPC" --direction=INGRESS --action=ALLOW --priority=1000 \\
-  --source-ranges=35.235.240.0/20 --rules=tcp:22 --target-tags=w5-vm
+    # 外部 IP なし VM（Debian 12 標準イメージに curl / python3 同梱）
+    # ※ 本ラボは最小構成のため既定の Compute SA を利用（本番では最小権限の専用 SA を --service-account で指定。既定 SA 無効環境でも同様に指定）
+    gcloud compute instances create w5-search-vm --project="$PROJECT_ID" \\
+      --zone="$ZONE" --machine-type=e2-micro --subnet="$SUBNET" \\
+      --image-family=debian-12 --image-project=debian-cloud \\
+      --no-address --tags=w5-vm,w5-search \\
+      --scopes=https://www.googleapis.com/auth/cloud-platform
 
-# 外部 IP なし VM（Debian 12 標準イメージに curl / python3 同梱）
-# ※ 本ラボは最小構成のため既定の Compute SA を利用（本番では最小権限の専用 SA を --service-account で指定。既定 SA 無効環境でも同様に指定）
-gcloud compute instances create w5-search-vm --project="$PROJECT_ID" \\
-  --zone="$ZONE" --machine-type=e2-micro --subnet="$SUBNET" \\
-  --image-family=debian-12 --image-project=debian-cloud \\
-  --no-address --tags=w5-vm,w5-search \\
-  --scopes=https://www.googleapis.com/auth/cloud-platform
-
-# VM 起動と sshd 待ち受けを少し待ってから IAP SSH（初回鍵生成がある場合はここで単独実行）
-sleep 15
-gcloud compute ssh w5-search-vm --project="$PROJECT_ID" --zone="$ZONE" --tunnel-through-iap --command='
-  command -v curl python3
-  code=$(curl -sS --connect-timeout 5 -m 8 -o /dev/null -w "%{http_code}" https://storage.googleapis.com); rc=$?
-  echo "PGA=OFF GCS: rc=$rc http=$code"
-  code=$(curl -sS --connect-timeout 5 -m 8 -o /dev/null -w "%{http_code}" https://example.com); rc=$?
-  echo "PGA=OFF PUBLIC: rc=$rc http=$code"
-' </dev/null`,
+    # VM 起動と sshd 待ち受けを少し待ってから IAP SSH（初回鍵生成がある場合はここで単独実行）
+    sleep 15
+    gcloud compute ssh w5-search-vm --project="$PROJECT_ID" --zone="$ZONE" --tunnel-through-iap --command='
+      command -v curl python3
+      code=$(curl -sS --connect-timeout 5 -m 8 -o /dev/null -w "%{http_code}" https://storage.googleapis.com); rc=$?
+      echo "PGA=OFF GCS: rc=$rc http=$code"
+      code=$(curl -sS --connect-timeout 5 -m 8 -o /dev/null -w "%{http_code}" https://example.com); rc=$?
+      echo "PGA=OFF PUBLIC: rc=$rc http=$code"
+    ' </dev/null
+  fi
+fi`,
       observe:
-        '確認ポイント：PGA OFF・NAT なしの外部 IP なし VM では、デフォルトルート `0.0.0.0/0` があっても GCS・一般外部（`example.com`）とも `rc=28`（接続タイムアウト）で届かないことを実測する（VM 起動直後で SSH が一度失敗した場合は 10 秒待って SSH 部分のみ再実行する）。',
+        '確認ポイント：PGA OFF・NAT なしの外部 IP なし VM では、デフォルトルート `0.0.0.0/0` があっても GCS・一般外部（`example.com`）とも `rc=28`（接続タイムアウト）で届かないことを実測する（VM 起動直後で SSH が一度失敗した場合は 10 秒待って SSH 部分のみ再実行。初めて `gcloud compute ssh` を使う端末で初回鍵生成プロンプトが出る場合は、末尾の `</dev/null` を外して SSH 行だけ単独実行する）。',
     },
     {
-      title: 'Step 2：サブネットの PGA だけを ON にして GCS と一般外部の差を観測',
+      title: 'Step 2：サブネットの PGA だけを ON にして GCS と外部の差を実測',
       scopeNote: '【ローカル端末】変更するのはサブネットの PGA フラグのみ（NAT なしのまま）',
       purpose:
         'Public Cloud NAT を追加せず、サブネットの Private Google Access（PGA）だけを ON にしたときに「Google API（GCS）だけが到達可能になり、一般外部はタイムアウトのまま」であることを確かめる。',
@@ -202,10 +211,10 @@ gcloud compute ssh w5-search-vm --project="$PROJECT_ID" --zone="$ZONE" --tunnel-
   echo "PGA=ON PUBLIC: rc=$rc http=$code"
 ' </dev/null`,
       observe:
-        '確認ポイント：GCS 側は TCP/TLS 到達し HTTP 応答（400/200 等）が返って `rc=0` になる一方、一般外部（`example.com`）は `rc=28` のまま。NAT なしで Google API に届くことを実測で確認する。',
+        '確認ポイント：GCS 側は TCP/TLS 到達し HTTP 応答（ルート URL への未指定要求のため 400 等が返るが、Part 0 の原則どおり HTTP 応答が返った時点で DNS・TCP・TLS 到達は成功済み）で `rc=0` になる一方、一般外部（`example.com`）は `rc=28` のまま。NAT なしで Google API に届くことを実測で確認する。',
     },
     {
-      title: 'Step 3：VM で専用ディレクトリの 8080 番待ち受けを起動し、最小 Cloud Run を配備（ingress=all で基準を実測）',
+      title: 'Step 3：VM で 8080 待ち受け起動 ＋ 検証用 Cloud Run 配備（ingress=all）',
       scopeNote: '【ローカル端末＋VM】認証必須・固定検証先のみ呼ぶ専用アプリを配備し、基準の疎通を確認',
       purpose:
         '検索 VM 上で専用ディレクトリ（`/tmp/w5-www`）を配信する `0.0.0.0:8080` サーバーを起動し、`stdout` に明示ログを出す最小 Python Cloud Run サービス（`/ok`, `/probe-vm`, `/probe-public`, `/probe-ip`）を作成する。`ingress=all` の状態でローカル端末と VM の両方から `/ok` が `200` になることを確認し、あわせて FW 未設定の `/probe-vm`（失敗）と既定経路の `/probe-public`（成功）を実測する。',
@@ -243,11 +252,13 @@ class H(BaseHTTPRequestHandler):
         if not url:
             self.send_response(404); self.end_headers(); return
         try:
-            with urllib.request.urlopen(url, timeout=6) as r:
+            req = urllib.request.Request(url, headers={"User-Agent": "curl/8.0"})
+            with urllib.request.urlopen(req, timeout=6) as r:
                 body = r.read(120)
                 self.send_response(200); self.end_headers()
                 self.wfile.write(f"ok status={r.status} body={body.decode('utf-8','ignore').strip()}\\n".encode())
         except Exception as e:
+            print(f"app-stdout err={type(e).__name__}: {e}", flush=True)
             self.send_response(502); self.end_headers()
             self.wfile.write(f"fail err={type(e).__name__}: {e}\\n".encode())
 
@@ -261,6 +272,7 @@ CMD ["python3", "main.py"]
 EOF
 
 # 3) Direct VPC Egress（private-ranges-only）+ ingress=all で配備（--quiet で対話プロンプト回避）
+# ※ 既定 Compute SA が無効な環境では --service-account=<専用SA> を明示する
 gcloud run deploy w5-probe-api --project="$PROJECT_ID" --quiet \\
   --source=. --region="$REGION" --no-allow-unauthenticated \\
   --ingress=all --network="$VPC" --subnet="$SUBNET" \\
@@ -270,6 +282,7 @@ export RUN_URL=$(gcloud run services describe w5-probe-api --project="$PROJECT_I
 export VM_SA=$(gcloud compute instances describe w5-search-vm --project="$PROJECT_ID" --zone="$ZONE" --format='value(serviceAccounts[0].email)')
 gcloud run services add-iam-policy-binding w5-probe-api --project="$PROJECT_ID" --region="$REGION" \\
   --member="serviceAccount:$VM_SA" --role="roles/run.invoker"
+sleep 5
 
 # 4) ingress=all の基準確認：ローカル端末と VM の両方から /ok が 200 になることを確認
 export ID_TOKEN=$(gcloud auth print-identity-token)
@@ -286,7 +299,7 @@ curl -sS -w " probe_public_http=%{http_code}\\n" -H "Authorization: Bearer $ID_T
         '確認ポイント：`ingress=all` ではローカル・VM とも `/ok` が `200` になる。`/probe-vm` は検索 VM の `tcp:8080` Ingress FW がまだないためタイムアウト（`502`）、`/probe-public` は Google 既定経路で `200` になる。なお Direct VPC Egress の初回起動直後は接続確立に **1 分以上かかる場合がある** ため、単発失敗だけで断定せず 15〜20 秒おきに 2〜3 回再試行して収束を確認する。',
     },
     {
-      title: 'Step 4：Cloud Run の ingress=internal を観測し、コンテナ stdout ログの有無を突き合わせる',
+      title: 'Step 4：ingress=internal へ切替え、入口拒否と stdout ログ差を確認',
       scopeNote: '【ローカル端末＋VM】両方とも有効な ID トークンを持つ状態で Ingress の差と stdout ログ差を確認',
       purpose:
         'Cloud Run の受信制御を `ingress=internal` へ切り替え、① 外部のローカル端末からは正しいトークンを付けても入口（Google Frontend）で拒否され、コンテナの `stdout`（`app-stdout`）に記録されないこと、② 同一プロジェクトの VPC 内 VM（PGA ON）からは ID トークン付きで `200 ok` と `app-stdout path=/ok?from=vm-internal` が記録されることを比べる。',
@@ -317,7 +330,7 @@ sleep 5`,
         '確認ポイント：ローカル端末からの `?from=local-internal` は入口（Google Frontend）で拒否されるため `stdout`（`app-stdout`）に現れず、VM からの `?from=vm-internal` だけが `200` と `stdout` の両方に記録される（Ingress 切替直後は数秒の反映待ちがあるため 200 が残った場合は 5 秒後に再実行）。最後の `--ingress=all` 復帰は Step 5〜7 の前提のため必ず実行する。',
     },
     {
-      title: 'Step 5：検索 VM の Ingress FW（サブネット CIDR 許可 → 同順位 1000 DENY 勝ち → 優先度 1200）とリビジョン不変を観測',
+      title: 'Step 5：VM の Ingress FW（CIDR 許可 → 同順位 DENY 勝ち → 1200）と版不変を実測',
       scopeNote: '【ローカル端末】22 番は触らず 8080 番だけで FW 優先度・同順位 DENY 勝ちを検証',
       purpose:
         'Direct VPC Egress からの通信を検索 VM の Ingress FW（送信元はサブネット CIDR `10.50.1.0/26`）で許可し、同順位 `1000` の DENY 追加・優先度 `1200` への変更による勝敗と、一連の VPC 側変更で Cloud Run のリビジョンが変わらないことを実測する。',
@@ -330,27 +343,27 @@ gcloud compute firewall-rules create w5-allow-8080-from-subnet --project="$PROJE
   --network="$VPC" --direction=INGRESS --action=ALLOW --priority=1000 \\
   --source-ranges=10.50.1.0/26 --rules=tcp:8080 --target-tags=w5-search
 sleep 5
-curl -sS -H "Authorization: Bearer $ID_TOKEN" "$RUN_URL/probe-vm"
+curl -sS -w " http=%{http_code}\\n" -H "Authorization: Bearer $ID_TOKEN" "$RUN_URL/probe-vm"
 
 # 2) 同順位 1000 の DENY を追加 → DENY が勝ち /probe-vm がタイムアウト失敗
 gcloud compute firewall-rules create w5-deny-8080 --project="$PROJECT_ID" \\
   --network="$VPC" --direction=INGRESS --action=DENY --priority=1000 \\
   --source-ranges=10.50.1.0/26 --rules=tcp:8080 --target-tags=w5-search
 sleep 5
-curl -sS -H "Authorization: Bearer $ID_TOKEN" "$RUN_URL/probe-vm"
+curl -sS -w " http=%{http_code}\\n" -H "Authorization: Bearer $ID_TOKEN" "$RUN_URL/probe-vm"
 
 # 3) DENY の優先度を 1200 へ下げる → 1000 の ALLOW が再び勝ち成功
 gcloud compute firewall-rules update w5-deny-8080 --project="$PROJECT_ID" --priority=1200
 sleep 5
-curl -sS -H "Authorization: Bearer $ID_TOKEN" "$RUN_URL/probe-vm"
+curl -sS -w " http=%{http_code}\\n" -H "Authorization: Bearer $ID_TOKEN" "$RUN_URL/probe-vm"
 
 export REV_AFTER_FW=$(gcloud run services describe w5-probe-api --project="$PROJECT_ID" --region="$REGION" --format='value(status.latestReadyRevisionName)')
 echo "Revision after FW changes:  $REV_AFTER_FW"`,
       observe:
-        '確認ポイント：`$REV_BEFORE_FW` と `$REV_AFTER_FW` が完全一致すること、同順位 `1000` では DENY が勝つこと、優先度 `1200` に下げると回復することを確認する（FW 反映直後は数秒の伝播遅延や Direct VPC 接続確立待ちがあるため、必要に応じ数秒おいて再試行する）。',
+        '確認ポイント：`$REV_BEFORE_FW` と `$REV_AFTER_FW` が完全一致すること、同順位 `1000` では DENY が勝つこと、優先度 `1200` に下げると回復することを確認する（FW 反映直後は数秒の伝播遅延や Direct VPC 接続確立待ちがあるため、必要に応じ数秒おいて再試行する）。※ 本ラボは簡略化のため VM と Cloud Run を同一サブネットへ同居させているため、同サブネット内の他 VM からの 8080 も通り得る。本番で Cloud Run 専用サブネットを分離する理由と結び付けて押さえる。',
     },
     {
-      title: 'Step 6：vpc-egress=all-traffic（NAT なし）へ切替え、リビジョン変化・同一ダイジェスト・外部遮断を観測',
+      title: 'Step 6：vpc-egress=all-traffic（NAT なし）で新リビジョンと外部遮断を実測',
       scopeNote: '【ローカル端末】NAT を作る前に必ずこの状態を観測する',
       purpose:
         'Cloud Run の `vpc-egress` を `all-traffic` に切り替えると、① 解決済みコンテナイメージの `@sha256` ダイジェストは同一のまま新リビジョンが作られること、② 検索 VM 向け `/probe-vm` は維持されつつ、一般外部向け `/probe-public` が NAT 不在のため失敗することを実測する。',
@@ -366,13 +379,13 @@ echo "After:  $REV_AFTER ($DIGEST_AFTER)"
 
 # 初回確立に 1 分以上かかる場合があるため、/probe-vm が通ることを確認してから /probe-public を観測
 export ID_TOKEN=$(gcloud auth print-identity-token)
-curl -sS -H "Authorization: Bearer $ID_TOKEN" "$RUN_URL/probe-vm"
-curl -sS -H "Authorization: Bearer $ID_TOKEN" "$RUN_URL/probe-public"`,
+curl -sS -w " http=%{http_code}\\n" -H "Authorization: Bearer $ID_TOKEN" "$RUN_URL/probe-vm"
+curl -sS -w " http=%{http_code}\\n" -H "Authorization: Bearer $ID_TOKEN" "$RUN_URL/probe-public"`,
       observe:
         '確認ポイント：`$DIGEST_BEFORE` と `$DIGEST_AFTER`（`@sha256:...`）が同一のままリビジョン名だけが増え、`/probe-vm` は成功のまま `/probe-public` だけがタイムアウトで失敗する（新リビジョン起動直後の接続確立には 1 分以上かかることがあるため、`/probe-vm` が一度失敗しても 15〜20 秒おいて再試行する）。',
     },
     {
-      title: 'Step 7：静的外部 IP 付き Public Cloud NAT を追加し、回復・固定 IP・GCS 非 NAT 変換・リビジョン不変を確認',
+      title: 'Step 7：静的外部 IP 付き Public NAT を追加し、回復・GCS 非変換・版不変を確認',
       scopeNote: '【ローカル端末＋VM】Cloud Router＋手動静的外部 IP＋ログ有効化 Public NAT を作成して実測',
       purpose:
         'VPC 側に静的外部 IP 付き Public Cloud NAT（ログ有効）を追加し、① `/probe-public` が回復して `/probe-ip` が静的外部 IP に一致すること、② VM からの一般外部送信は NAT ログに出るが GCS 向け通信は NAT 変換されず NAT ログに出ないこと、③ Cloud Run のリビジョン番号が変わらないこと、を確認する。',
@@ -390,8 +403,8 @@ gcloud compute routers nats create w5-nat --project="$PROJECT_ID" \\
 # 1) NAT 反映を待って Cloud Run の外部疎通回復と送信元固定 IP を確認（初回は 1 分以上かかる場合あり）
 sleep 15
 export ID_TOKEN=$(gcloud auth print-identity-token)
-curl -sS -H "Authorization: Bearer $ID_TOKEN" "$RUN_URL/probe-public"
-curl -sS -H "Authorization: Bearer $ID_TOKEN" "$RUN_URL/probe-ip"
+curl -sS -w " http=%{http_code}\\n" -H "Authorization: Bearer $ID_TOKEN" "$RUN_URL/probe-public"
+curl -sS -w " http=%{http_code}\\n" -H "Authorization: Bearer $ID_TOKEN" "$RUN_URL/probe-ip"
 
 # 2) VM から外部 IP 確認先と GCS へアクセスし、NAT ログで「GCS が NAT 変換されていない」ことを観測
 gcloud compute ssh w5-search-vm --project="$PROJECT_ID" --zone="$ZONE" --tunnel-through-iap --command='
@@ -400,19 +413,25 @@ gcloud compute ssh w5-search-vm --project="$PROJECT_ID" --zone="$ZONE" --tunnel-
 ' </dev/null
 sleep 10
 gcloud logging read 'resource.type="nat_gateway"' --project="$PROJECT_ID" --freshness=15m --limit=15 \\
-  --format='table(timestamp,jsonPayload.endpoint.vm_name,jsonPayload.connection.dest_ip,jsonPayload.connection.nat_ip)'
+  --format='table(timestamp,jsonPayload.endpoint.vm_name,jsonPayload.connection.src_ip,jsonPayload.connection.dest_ip,jsonPayload.connection.nat_ip)'
 
 # 3) Cloud Run のリビジョン番号が Step 6 の $REV_AFTER から変わっていないことを確認
 gcloud run services describe w5-probe-api --project="$PROJECT_ID" --region="$REGION" --format='value(status.latestReadyRevisionName)'`,
       observe:
-        '確認ポイント：NAT 追加で外部通信が回復して送信元が `$NAT_IP` に揃い、Cloud Run のリビジョン番号は増えない。また NAT ログには `ifconfig.me` 向け接続は記録されるが、GCS の `remote_ip` 向け通信は記録されない（NAT 非経由の PGA 経路。NAT ログは Cloud Logging 反映まで 30〜60 秒かかる場合があるため、0 件なら少し待って `gcloud logging read` だけ再実行する）。※ Step 2 で PGA を手動 ON に済みのため、本ラボで観測するのは「GCS が NAT 変換されないこと」であり、PGA OFF→NAT 追加による自動有効化遷移そのものは別途確認事項。',
+        '確認ポイント：NAT 追加で外部通信が回復して送信元が `$NAT_IP` に揃い、Cloud Run のリビジョン番号は増えない（外部の `ifconfig.me` が一時不調な場合でも、NAT ログの `jsonPayload.connection.nat_ip` と `$NAT_IP` の一致で固定 IP を検証できる）。また NAT ログには一般外部向け接続は記録されるが（Cloud Run 発の行は `vm_name` が空で `src_ip` にサブネット一時 IP が出る）、GCS の `remote_ip` 向け通信は記録されない（NAT 非経由の PGA 経路。NAT ログは Cloud Logging 反映まで 30〜60 秒かかる場合があるため、0 件なら少し待って `gcloud logging read` だけ再実行する）。※ Step 2 で PGA を手動 ON に済みのため、本ラボで観測するのは「GCS が NAT 変換されないこと」であり、PGA OFF→NAT 追加による自動有効化遷移そのものは別途確認事項。',
     },
     {
-      title: 'Step 8：完全後片付け（静的外部 IP 解放・今回イメージ/ソース/ディスク確認・別端末で再実行可能なサブネット削除）',
+      title: 'Step 8：完全後片付け（静的 IP 解放・イメージ確認・サブネット削除）',
       scopeNote: '【ローカル端末】今回作成したリソースだけを削除。共有リポジトリ・共有バケット・week01-manual-api は削除しない',
       purpose:
         '未使用の静的外部 IP・Cloud NAT・VM・今回の一時イメージとソースの課金残りをゼロにする。Direct VPC Egress を使った Cloud Run を削除した直後は、サブネット削除に 1〜2 時間待つ場合がある（20 分の IP 保持とは別の解放待ち）ため、課金対象を即時削除したうえで、後半の独立ブロックでサブネット・VPC を削除する。',
-      command: `# 1) まず課金される今回作成リソースと Cloud Run を削除（サブネット解放待ちを開始）
+      command: `# 1) まず課金される今回作成リソースと Cloud Run を削除（別端末でも動くよう変数を再設定）
+export PROJECT_ID=$(gcloud config get-value project)
+export REGION=asia-northeast1
+export ZONE=asia-northeast1-a
+export VPC=w5-vpc
+export SUBNET=w5-subnet-tokyo
+
 gcloud run services delete w5-probe-api --project="$PROJECT_ID" --region="$REGION" --quiet
 gcloud compute instances delete w5-search-vm --project="$PROJECT_ID" --zone="$ZONE" --quiet
 gcloud compute routers nats delete w5-nat --project="$PROJECT_ID" --router=w5-router --region="$REGION" --quiet
@@ -519,18 +538,18 @@ export const WEEK05_LESSONS: LessonData[] = [
     part: 0,
     domain: 'ネットワーク基礎・全体図',
     shortTitle: 'ネットワーク基礎と 2 つの接続',
-    title: '1 件の通信の裏側（DNS・TCP・HTTP）と、利用者→入口 vs アプリ→VPC の 2 つの接続',
+    title: '通信の 4 段階（DNS・TCP・TLS・HTTP）と、2 つの独立した接続',
     tagline:
       'URL を叩いてから応答が返るまでの 4 段階と、タイムアウト・接続拒否・HTTP 403/404 の見分け方から Week 5 の全体図を掴む',
     story: {
       episodeLabel: '第5週・導入',
       hookTitle: '権限は完璧なのに、社内検索 VM へ繋いだ瞬間タイムアウトした',
       request:
-        '第 4 週までで製品マニュアル回答アプリ（`manual-api` on Cloud Run＋GCS＋Firestore）の公開と監視が整った。今度は社内限定ネットワーク（VPC）に置いたプライベート検索インデックス VM（`search-vm`）と、外部のパートナー API に安全に接続したい。',
+        '第 4 週の `manual-api`（Cloud Run）から、社内限定 VPC の検索 VM（`search-vm`）と外部パートナー API へ安全に接続したい。',
       goal:
-        'Cloud Run から社内検索 VM の `tcp:8080` へ問い合わせ、その結果を使って利用者へ 200 OK を返す構成を、ネットワークの経路・許可・入口まで含めて説明できるようになる。',
+        'Cloud Run から検索 VM（`tcp:8080`）へ問い合わせて 200 OK を返す構成を、経路・許可・入口まで含めて説明できるようになる。',
       challenge:
-        '実行時サービスアカウントに十分な IAM ロールを付けても、`manual-api` から `search-vm` への接続はタイムアウトで失敗した。権限（IAM）とは別に、どの接続のどの層で止まっているのかを分解して見る必要がある。',
+        '実行時 SA に十分な IAM ロールを付けても接続はタイムアウトした。権限とは別に、どの接続のどの層で止まったか分解して見る必要がある。',
       nextBridge: {
         nextLessonId: 'w05-p1',
         nextLabel: 'Part 1：VPC とサブネット設計（CIDR と予約 4 IP）へ',
@@ -583,7 +602,7 @@ export const WEEK05_LESSONS: LessonData[] = [
     },
     foundationIntro: {
       heading: 'URL を叩いてから応答が返るまでの 4 段階と CIDR・ポート',
-      body: '手元の PC で `curl https://example.com/ok` を実行したとき、ネットワークの裏側では次の 4 段階が順番に動いています。\n1. **DNS（名前解決）**：人間向けの名前（`example.com`）を、通信先の番号（IPv4 アドレス、例：`203.0.113.10`）へ引きます。ここで失敗すると通信自体が始まりません。\n2. **TCP 接続（送信元 IP:ポート → 宛先 IP:ポート）**：クライアント側にも一時的な **送信元ポート**（例：`10.0.0.5:51234`）が割り当てられ、サーバー側が待ち受けている **宛先ポート**（HTTPS なら `443`、HTTP アプリなら `8080`、SSH なら `22`）へ向かって回線を張ります。応答パケットは送信元と宛先の IP・ポートを反転して戻ります。\n3. **TLS（暗号化）** → 4. **HTTP リクエスト／応答**：回線が繋がったあとで初めて、Week 4 で見たヘッダー（`Authorization: Bearer ...`）やステータスコード（`200 / 403 / 404 / 500`）がやり取りされます。\n\nあわせてアドレスの記法も 3 つだけ押さえます。IPv4 は **8 ビット（`0〜255`）× 4 区切り（4 オクテット）＝計 32 ビット** の番地で、インターネット全体で一意な **パブリック IP** と、社内や VPC 内部で使う **プライベート IP**（`10.0.0.0/8`、`172.16.0.0/12`、`192.168.0.0/16`）があります。CIDR 表記の `/N` は「上位 N ビットが固定、残り `32 - N` ビットが可変」を意味します（例：`/16` は第 1・第 2 オクテット固定で残り 16 ビット＝65,536 個、`/24` は第 1〜第 3 オクテット固定で残り 8 ビット＝`2⁸ = 256` 個、`/26` は残り 6 ビット＝`2⁶ = 64` 個、`/32` は 1 個の IPv4 アドレス、`0.0.0.0/0` はすべての IPv4 アドレスに一致する範囲）。',
+      body: '手元の PC で `curl https://example.com/ok` を実行すると、裏側では次の 4 段階が順に動きます。\n1. **DNS（名前解決）**：人間向けの名前（`example.com`）を通信先の番号（IPv4 アドレス、例：`203.0.113.10`）へ引きます。ここで失敗すると通信自体が始まりません。\n2. **TCP 接続（送信元 IP:ポート → 宛先 IP:ポート）**：クライアント側にも一時的な送信元ポート（例：`10.0.0.5:51234`）が割り当てられ、サーバーの宛先ポート（HTTPS は `443`、HTTP アプリは `8080`、SSH は `22`）へ回線を張ります。応答パケットは送信元と宛先の IP・ポートを反転して戻ります。\n3. **TLS（暗号化）** → 4. **HTTP リクエスト／応答**：回線が繋がってから初めて、Week 4 で見たヘッダー（`Authorization: Bearer ...`）やステータスコード（`200 / 403 / 404 / 500`）がやり取りされます。\n\nアドレスの記法も 2 つだけ押さえます。\n・**IPv4 とパブリック／プライベート IP**：8 ビット（`0〜255`）× 4 区切り（4 オクテット）＝計 32 ビットの番地です。インターネット全体で一意なパブリック IP と、社内や VPC 内部で使うプライベート IP（`10.0.0.0/8`、`172.16.0.0/12`、`192.168.0.0/16`）があります。\n・**CIDR 表記（`/N`）**：「上位 N ビットが固定、残り `32 - N` ビットが可変」を意味します（例：`/16`＝第 1・第 2 オクテット固定で 65,536 個、`/24`＝第 1〜第 3 オクテット固定で `2⁸ = 256` 個、`/26`＝残り 6 ビットで `2⁶ = 64` 個、`/32`＝1 個の IPv4 アドレス、`0.0.0.0/0`＝すべての IPv4 アドレスに一致する範囲）。',
       callout:
         '「`0.0.0.0/0` ＝ インターネットに繋がる」ではありません。ルートや FW における `0.0.0.0/0` は「すべての IPv4 アドレスに一致する範囲」です。またサーバーの待ち受け設定で出てくる `0.0.0.0:8080` は「この VM のすべてのネットワーク口（NIC）で 8080 番を受け付ける」という意味で、`127.0.0.1:8080`（VM 自身からのローカル接続だけ受付）と区別します。',
     },
@@ -602,19 +621,19 @@ export const WEEK05_LESSONS: LessonData[] = [
     decisionCasesTitle: '観測した症状から「止まった層」を切り分ける対応表',
     decisionCases: [
       {
-        situation: '利用者へ 403 または 404 が返り、Cloud Run の `stdout` ログは 0 件',
+        situation: '403 / 404 が返り、Cloud Run の `stdout` は 0 件',
         choice: '接続①の入口（Google Frontend：Ingress 設定と IAM `roles/run.invoker`）を調査',
         whyAndTradeoff:
           'コンテナまで到達する前に入口プロキシで止まっている。VPC ファイアウォールや検索 VM を調べても原因は見つからない。',
       },
       {
-        situation: 'Cloud Run の `stdout` に「`10.50.1.10:8080` へタイムアウト」と記録され、利用者へ 502/504 が返る',
+        situation: '`stdout` に `10.50.1.10:8080` へのタイムアウト記録（利用者へ 502/504）',
         choice: '接続②のネットワーク層（Direct VPC Egress 設定・VPC ルート・検索 VM の Ingress FW）を調査',
         whyAndTradeoff:
           '接続①の IAM は通過済み。パケットが途中で破棄または未到達のため、検索 VM の NIC 境界 FW や送信元 CIDR 許可を確認する。',
       },
       {
-        situation: 'Cloud Run の `stdout` に「`10.50.1.10:8080` へ `Connection refused`」と即座に記録される',
+        situation: '`stdout` に `10.50.1.10:8080` への `Connection refused` が即座に記録',
         choice: '検索 VM のアプリプロセス起動状態・待ち受けアドレス（`0.0.0.0:8080` か `127.0.0.1:8080` か）・OS 側 FW 設定を調査',
         whyAndTradeoff:
           'VPC ルートと VPC FW は通過して OS まで届いている可能性が高い。VPC FW を全開放しても、OS の 8080 番でプロセスが待っていなければ解消しない。',
@@ -649,13 +668,13 @@ export const WEEK05_LESSONS: LessonData[] = [
       '別リージョン間が VPN なしで届く理由、本番でカスタムモードを選ぶ要件、先頭 2 個・末尾 2 個の予約と拡張方向の制約を整理する',
     story: {
       episodeLabel: '第5週・Part 1',
-      hookTitle: '東京と米国に VM を置きたいのに、最初から自動モードで作って後悔しかけた',
+      hookTitle: '東京と米国に VM を置きたいのに、自動モードで作って後悔しかけた',
       request:
-        'マニュアル検索基盤を東京（`asia-northeast1`）に構築し、将来のバックアップ検証用に米国（`us-central1`）にもサブネットを用意したい。さらに来年にはオンプレミスの社内ネットワーク（`10.128.0.0/16` を使用中）とも接続する計画がある。',
+        '東京（`asia-northeast1`）と米国（`us-central1`）にサブネットを置き、来年はオンプレ社内網（`10.128.0.0/16`）とも接続したい。',
       goal:
-        '将来の接続やスケールに耐える VPC モードとサブネット CIDR を設計し、利用可能 IP 数と拡張時の境界ルールを正確に計算できるようになる。',
+        '将来の接続や拡張に耐える VPC モードと CIDR を設計し、予約 4 IP と拡張境界のルールを正確に計算できるようになる。',
       challenge:
-        '「自動モード（Auto mode）なら全リージョンにサブネットができて楽では？」「`/24` なら 256 台置けるし、足りなくなったら右隣へ伸ばせばよいのでは？」という思い込みが、そのまま IP 衝突と拡張不能の事故に直結する。',
+        '「自動モードなら楽では？」「`/24` は 256 台置けて、足りなければ右隣へ伸ばせばよいのでは？」という思い込みが衝突と拡張不能を招く。',
       nextBridge: {
         nextLessonId: 'w05-p2',
         nextLabel: 'Part 2：ルート選択とファイアウォール・IAP へ',
@@ -717,27 +736,27 @@ export const WEEK05_LESSONS: LessonData[] = [
       },
       {
         heading: 'プライマリ範囲の予約 4 IP（一般則）と、拡張できて縮小できない制約',
-        body: 'GCP のサブネットでは、プライマリ IPv4 範囲のどのサイズであっても **先頭 2 個と末尾 2 個の計 4 個** が常に予約されます（セカンダリ IPv4 範囲にはこの 4 予約はありません）。「`.0 / .1 / .254 / .255`」という暗記は `/26` などでは当てはまりません。\n・例 1：`10.10.0.0/24`（256 個）→ 予約は `.0`（ネットワーク）、`.1`（デフォルトゲートウェイ）、`.254`（Google 将来予約）、`.255`（ブロードキャスト）。利用可能は `.2〜.253` の **252 個**。\n・例 2：`10.10.1.192/26`（64 個）→ 予約は `.192`、`.193`、`.254`、`.255`。利用可能は `.194〜.253` の **60 個**。\n\nなお、ブロードキャストアドレスが予約されていることと、VPC がブロードキャスト通信をサポートすることは別です（GCP VPC はブロードキャスト・マルチキャスト通信を通しません）。\nまた、サブネットは稼働中の VM を止めずに CIDR 範囲を **拡張（プレフィックス長を短くする）** できますが、**縮小や別範囲への変更はできません**。拡張は CIDR 境界（`/25` は 128 個単位なので開始番地が `.0` か `.128`、`/23` は 512 個単位なので第 3 オクテットが偶数）に従うため、`10.10.0.0/24` を `/23` にすれば右隣を含めて `10.10.0.0/23` へ伸びますが、`10.10.1.0/24` を `/23` にすると左側の `10.10.0.0/23` を取り込む点に注意します。',
+        body: 'GCP のサブネットでは、プライマリ IPv4 範囲のどのサイズであっても **先頭 2 個と末尾 2 個の計 4 個** が常に予約されます（セカンダリ IPv4 範囲にはこの 4 予約はありません）。「`.0 / .1 / .254 / .255`」という暗記は `/26` などでは当てはまりません。\n・例 1：`10.10.0.0/24`（256 個）→ 予約は `.0`（ネットワーク）、`.1`（デフォルトゲートウェイ）、`.254`（Google 将来予約）、`.255`（ブロードキャスト）。利用可能は `.2〜.253` の **252 個**。\n・例 2：`10.10.1.192/26`（64 個）→ 予約は `.192`、`.193`、`.254`、`.255`。利用可能は `.194〜.253` の **60 個**。\nなお、ブロードキャストアドレスが予約されていることと、VPC がブロードキャスト通信をサポートすることは別です（GCP VPC はブロードキャスト・マルチキャスト通信を通しません）。\n\nまた、サブネットは稼働中の VM を止めずに CIDR 範囲を **拡張（プレフィックス長を短くする）** できますが、縮小や別範囲への変更はできません。\n拡張は「開始番地は必ずブロック幅の倍数になる」という 2 進数の CIDR 境界（`/25` は 128 個幅なので開始番地が `.0` か `.128`、`/23` は 512 個幅なので第 3 オクテットが偶数）に従います。たとえば `10.10.0.0/24` を `/23` にすれば右隣を含めて `10.10.0.0/23` へ伸びますが、`10.10.1.0/24` を `/23` にすると左側の `10.10.0.0/23` を取り込む点に注意します。',
         callout:
-          'Cloud Run の Direct VPC Egress 用サブネットは最低 `/26`（利用可能 60 個）が必要で、定常時インスタンス数の 2 倍＋16 個単位の予約＋スケールダウン後最大 20 分の保持＋リビジョン切替時の重複分を見込んで設計します（Part 4 で詳しく扱います）。',
+          'Cloud Run の Direct VPC Egress 用サブネットは最低 `/26`（利用可能 60 個）が必要で、最大インスタンス数の 2 倍を見込む設計目安（16 個単位の予約・スケールダウン後最大 20 分の保持・リビジョン切替時の重複分を含む）で設計します（Part 4 で詳しく扱います）。',
       },
     ],
     decisionCasesTitle: 'VPC・サブネット設計の場面別判断',
     decisionCases: [
       {
-        situation: '将来のオンプレミス接続や別プロジェクトとの VPC ピアリングが見込まれる本番基盤',
+        situation: '将来のオンプレ接続や別 VPC ピアリングを見込む本番基盤',
         choice: 'カスタムモード VPC で、重複しないプライベート CIDR（例：`10.50.0.0/16` 配下）を計画割り当て',
         whyAndTradeoff:
           '自動モードの `10.128.0.0/9` は社内網や別 Auto VPC と衝突しやすく、後からサブネットを縮小・付け替えできない。',
       },
       {
-        situation: '同じ VPC 内の東京サブネット VM から米国サブネット VM へプライベート通信したい',
+        situation: '同一 VPC の東京サブネット VM → 米国サブネット VM 通信',
         choice: '自動生成のサブネットルートを使い、宛先 VM 側の Ingress FW で該当送信元・ポートを許可',
         whyAndTradeoff:
           'VPN や Cloud Router の追加は不要で低遅延。ただしカスタム VPC には既定の内部全許可ルールがないため FW 許可は必須。',
       },
       {
-        situation: '既存サブネットの IP が不足したが、CIDR 境界上の隣接ブロックが別サブネットで使用中',
+        situation: 'IP 不足だが、CIDR 境界上の隣接ブロックが使用中',
         choice: '空き CIDR 領域に十分なサイズ（`/25` や `/24` 等）の新規サブネットを作成してワークロードを移行',
         whyAndTradeoff:
           '既存範囲と重複する拡張はエラーになり、使用中サブネットの縮小も不可。最初から拡張余白や用途別サブネットを空けておくと安全。',
@@ -767,18 +786,18 @@ export const WEEK05_LESSONS: LessonData[] = [
     part: 2,
     domain: 'ルート・FW',
     shortTitle: 'ルート・FW・IAP',
-    title: 'ルート選択（最長一致）と NIC 分散ステートフル FW、外部 IP なし VM への IAP SSH',
+    title: 'ルート最長一致、NIC 分散ステートフル FW、IAP による SSH',
     tagline:
       '入れ子範囲でのルート決定、暗黙ルール・同順位 DENY 勝ち・IP:ポート反転のステートフル応答、IAP 4 条件を整理する',
     story: {
       episodeLabel: '第5週・Part 2',
-      hookTitle: '許可ルールを作ったのに 8080 番が通らず、逆に 22 番の安全な入り方にも迷った',
+      hookTitle: '許可ルールを作ったのに 8080 番が通らず、22 番の入り方にも迷った',
       request:
-        'カスタム VPC `w5-vpc` に置いた検索 VM（外部 IP なし）へ、① 特定の送信元だけ `tcp:8080` を許可し他の通信は遮断したい、② 管理者はパブリック IP や踏み台 VM を置かずに SSH ログインしたい、③ 将来の社内網向けカスタムルートも優先順位を間違えずに設計したい。',
+        'カスタム VPC の検索 VM（外部 IP なし）で、① 特定元だけ `tcp:8080` を許可、② パブリック IP なしで安全に SSH、③ 将来の社内網ルートも設計したい。',
       goal:
-        'ルーティングの優先順位と VPC ファイアウォールの判定手順（NIC 分散・暗黙ルール・同順位・ステートフル・ターゲット 4 区分）、および IAP SSH の成立 4 条件を説明できるようになる。',
+        'ルート選択・VPC ファイアウォール判定（NIC 分散・暗黙ルール・同順位・ステートフル・対象 4 区分）・IAP SSH の 4 条件を説明できるようになる。',
       challenge:
-        '「優先度 1000 の ALLOW と DENY がぶつかったら具体的な方が勝つ？」「戻りパケット用に逆方向の許可ルールも要る？」「FW にサービスアカウントを指定すれば HTTP のトークンも検査してくれる？」といった誤解が重なりやすい。',
+        '「同順位なら具体的な ALLOW が勝つ？」「戻り通信のルールも要る？」「FW に SA を書けば HTTP トークンも検査される？」という誤解をほどく必要がある。',
       nextBridge: {
         nextLessonId: 'w05-p3',
         nextLabel: 'Part 3：外部 IP なし VM の外向き通信（PGA vs Cloud NAT）へ',
@@ -840,11 +859,11 @@ export const WEEK05_LESSONS: LessonData[] = [
       },
       {
         heading: 'VPC ファイアウォールの 4 つの鉄則（暗黙ルール・優先度・4 区分・SA の誤解防止）',
-        body: '通常の VPC ファイアウォールルールには、次の 4 つの鉄則があります。\n1. **暗黙の 2 ルール（優先度 `65535`、削除・変更不可）**：**Ingress 全拒否（Implied Deny Ingress）** と **Egress 全許可（Implied Allow Egress）**。カスタムルールは `0〜65534` で上書きします（`65535` を明示指定することもできますが、Ingress ALLOW を `65535` で作っても暗黙 DENY に勝てません）。またカスタム VPC には `default` ネットワークのような `default-allow-internal` は自動作成されません。\n2. **優先度と勝敗**：同じ通信に適用される VPC FW ルール同士では番号が小さい方が先勝ち、**同順位なら DENY が ALLOW に勝ちます**（階層型 FW ポリシーは別の評価枠になります）。\n3. **対象指定の 4 区分**：① 送信元ネットワークタグ（どの VM から来たか）、② ターゲットネットワークタグ（どの VM に適用するか）、③ 送信元 SA（どの SA の VM から来たか）、④ ターゲット SA（どの SA の VM に適用するか）。送信元タグ／送信元 SA は **同一 VPC 内の Ingress ルール** に限って使え（Egress の宛先や VPC ピアリング越しには非対応）、同一ルール内でタグと SA は併用できません。タグは VM 編集権限で稼働中に付け替えられるため、本番の厳格な統制には変更に VM 停止・`actAs` 権限が要る SA 指定が安全です。\n4. **FW の SA 指定と HTTP 認証（Bearer トークン）は別物**：**FW で SA を指定しても、HTTP リクエストの `Authorization: Bearer` トークンを検査しているわけではありません**。あくまで「その SA が紐づいた VM の NIC からのパケットか」というネットワーク層の識別です。',
+        body: '通常の VPC ファイアウォールルールには、次の 4 つの鉄則があります。\n1. **暗黙の 2 ルール（優先度 `65535`、削除・変更不可）**：Ingress 全拒否（Implied Deny Ingress）と Egress 全許可（Implied Allow Egress）。カスタムルールは `0〜65534` で上書きします（`65535` を明示指定することもできますが、Ingress ALLOW を `65535` で作っても暗黙 DENY に勝てません）。またカスタム VPC には `default` ネットワークのような `default-allow-internal` は自動作成されません。\n2. **優先度と勝敗**：同じ通信に適用される VPC FW ルール同士では番号が小さい方が先勝ち、**同順位なら DENY が ALLOW に勝ちます**（階層型 FW ポリシーは別の評価枠になります）。\n3. **対象指定の 4 区分（送信元／ターゲット × タグ／SA）**：\n　・① 送信元タグ／② ターゲットタグ：VM 編集権限で稼働中に付け替えられるため手軽だが統制は弱い。\n　・③ 送信元 SA／④ ターゲット SA：変更に VM 停止・`actAs` 権限が関わるため本番の厳格な統制に安全。\n　※ 送信元タグ／送信元 SA は同一 VPC 内の Ingress ルールに限り利用可（Egress の宛先や VPC ピアリング越しは非対応）。同一ルール内でタグと SA は併用不可。\n4. **FW の SA 指定と HTTP 認証（Bearer トークン）は別物**：FW で SA を指定しても、HTTP リクエストの `Authorization: Bearer` トークンを検査しているわけではありません。あくまで「その SA が紐づいた VM の NIC からのパケットか」というネットワーク層の識別です。',
       },
       {
         heading: '外部 IP なし VM への安全な管理接続：IAP TCP 転送の 4 条件',
-        body: '検証用や本番用の VM に SSH ログインするためだけにパブリック IP を付けると、全世界から攻撃対象になります。代わりに **IAP（Identity-Aware Proxy）TCP 転送** を使えば、外部 IP なしの VM へ安全に入れます。成功には次の 4 条件がすべて必要です。\n1. **利用者の IAM**：`roles/iap.tunnelResourceAccessor`（IAP トンネルを開く許可。ここではネットワーク接続より先に IAM が効きます）。\n2. **VPC Ingress FW**：送信元 `35.235.240.0/20` → 宛先 `tcp:22` を対象 VM に許可。\n3. **OS ログイン権限**：OS Login 利用時のロール（`roles/compute.osLogin` 等。VM に SA が紐づく場合はその SA への `roles/iam.serviceAccountUser` も必要）または SSH 鍵メタデータ権限。\n4. **VM 側の待ち受け**：VM 内で `sshd` が `22` 番で待ち受けていること。',
+        body: '検証用や本番用の VM に SSH ログインするためだけにパブリック IP を付けると、全世界から攻撃対象になります。代わりに **IAP（Identity-Aware Proxy）TCP 転送** を使えば、外部 IP なしの VM へ安全に入れます。運用者 → IAP（`35.235.240.0/20`）→ VM の順に、次の 4 条件がすべて必要です。\n1. **利用者の IAM**：`roles/iap.tunnelResourceAccessor`（IAP トンネルを開く許可。ここではネットワーク接続より先に IAM が効きます）。\n2. **VPC Ingress FW**：送信元 `35.235.240.0/20` → 宛先 `tcp:22` を対象 VM に許可。\n3. **VM 側の待ち受け**：VM 内で `sshd` が `22` 番で待ち受けていること（未起動だと FW を通過しても接続拒否になり認証段へ進めません）。\n4. **OS ログイン認証**：OS Login 利用時のロール（プロジェクトまたは VM のメタデータ `enable-oslogin=TRUE` が前提、`roles/compute.osLogin` 等。VM に SA が紐づく場合は操作者へその SA に対する `roles/iam.serviceAccountUser`＝`actAs` も必要）または SSH 鍵メタデータによる認証。',
         callout:
           'ラボ等で `tcp:22` に向けて DENY ルールを足すと、自分の IAP SSH 管理経路まで遮断して締め出されます。FW 実験は必ず `8080` など別の検証用ポートで行います。',
       },
@@ -852,19 +871,19 @@ export const WEEK05_LESSONS: LessonData[] = [
     decisionCasesTitle: 'ルート・FW・管理接続の場面別判断',
     decisionCases: [
       {
-        situation: '社内網の特定部署（`192.168.10.0/24`）だけ別経路へ送り、それ以外の `192.168.0.0/16` は既定経路へ送りたい',
+        situation: '社内網の特定部署（`/24`）だけ別経路、他の `/16` は既定経路',
         choice: 'より狭い `/24` のカスタム静的ルートを追加する（優先度番号が `/16` より大きくても最長一致で勝つ）',
         whyAndTradeoff:
           'プレフィックス長が長い方が優先される。ただし既存サブネットと完全一致・包含される範囲の静的ルートは作成できない。',
       },
       {
-        situation: '本番 VM 群で、開発者の誤操作によるタグ付け替えで FW 許可が漏れるのを防ぎたい',
+        situation: '本番 VM 群でタグ付け替えによる FW 許可漏れを防ぎたい',
         choice: 'ネットワークタグではなくターゲット SA／送信元 SA（または IAM ベースの Firewall Policy）で制御する',
         whyAndTradeoff:
           'ネットワークタグは VM 編集権限で稼働中に変更できる。SA 指定なら `actAs` 権限と VM 停止が関わり統制が強い（タグとの同一ルール併用は不可）。',
       },
       {
-        situation: '外部 IP を持たないプライベート VM へ、踏み台サーバーを増やさずに運用者が SSH したい',
+        situation: '外部 IP なし VM へ踏み台なしで運用者が SSH したい',
         choice: 'IAP TCP 転送（IAM `iap.tunnelResourceAccessor` ＋ FW `35.235.240.0/20 → tcp:22` ＋ OS Login）',
         whyAndTradeoff:
           'パブリック IP も踏み台 VM の維持費も不要。4 条件のどれか 1 つ欠けてもログインできないため層ごとに切り分ける。',
@@ -902,11 +921,11 @@ export const WEEK05_LESSONS: LessonData[] = [
       episodeLabel: '第5週・Part 3',
       hookTitle: '外部 IP を外した途端、GCS にも外部パートナー API にも繋がらなくなった',
       request:
-        'セキュリティ要件で検索 VM やバッチ VM からパブリック IP をすべて外した。その状態のまま、① Cloud Storage へ索引データを読み書きし、② 外部パートナーの HTTPS API へ単一の固定送信元 IP でデータを送りたい。さらに「外部パートナーからこの VM へ直接 Webhook を送れないか？」という相談も来た。',
+        '外部 IP を外した VM から ① GCS へ読み書き、② 外部 SaaS へ固定送信元 IP で送信したい。さらに「外部から VM へ新規 Webhook を送れないか？」と相談された。',
       goal:
-        '宛先が Google API か一般インターネットか、固定送信元 IP や外部からの新規受信が必要かに応じて、Private Google Access と Public Cloud NAT を正確に使い分けられるようになる。',
+        '宛先（Google API か一般外部か）・固定 IP 要件・外部新規受信の有無に応じ、PGA と Public Cloud NAT を使い分けられるようになる。',
       challenge:
-        '「GCS も VPC の外だから Cloud NAT が要る？」「静的外部 IP を付けた NAT 宛てに Webhook を送れば VM に届く？」「Cloud Router の中をパケットが通っている？」という 3 つの典型的な誤解をほどく必要がある。',
+        '「GCS にも Cloud NAT が要る？」「NAT 宛てに Webhook を送れば届く？」「Cloud Router がパケットを中継する？」という 3 つの誤解をほどく必要がある。',
       nextBridge: {
         nextLessonId: 'w05-p4',
         nextLabel: 'Part 4：Cloud Run の入口（Ingress）と VPC 出口（Direct VPC Egress）へ',
@@ -964,11 +983,11 @@ export const WEEK05_LESSONS: LessonData[] = [
     deepDiveParagraphs: [
       {
         heading: 'Private Google Access（PGA）：独立した装置ではなく「サブネットの機能設定」',
-        body: '**Private Google Access（PGA）** は、外部 IP を持たない VM から Cloud Storage・BigQuery・Artifact Registry・`internal` 設定の Cloud Run などの Google API へ、Google 内部ネットワークのまま到達できるようにする **サブネット単位の設定** です。独立した中継サーバー（ゲートウェイ箱）をパケットが経由するわけではありません。\nここで一見矛盾して見える重要な仕様があります。PGA を使うときも、VPC には通常 **`0.0.0.0/0 → default-internet-gateway` というルートが必要** です（または `private.googleapis.com` 向けの `199.36.153.8/30` 等へ向けるルート）。名前に `internet` と入っていても、Google 側で宛先が Google API と判定され、通信は Google のネットワーク内に留まります。ルート名だけを見て「公開インターネットに出ている」と誤解しないようにします。なお Compute Engine VM から GCS 等の Google API を呼ぶときは、実行 SA の IAM ロールに加えて VM 作成時の **OAuth アクセススコープ（`--scopes`）** も許可されている必要があります。',
+        body: '**Private Google Access（PGA）** は、外部 IP を持たない VM から Cloud Storage・BigQuery・Artifact Registry・`internal` 設定の Cloud Run などの Google API へ、Google 内部ネットワークのまま到達できるようにする **サブネット単位の設定** です。独立した中継サーバー（ゲートウェイ箱）をパケットが経由するわけではありません。\nここで一見矛盾して見える重要な仕様があります。PGA を使うときも、VPC には通常 **`0.0.0.0/0 → default-internet-gateway` というルートが必要** です（または Google API 用プライベート範囲 `private.googleapis.com` の `199.36.153.8/30` 等へ向けるルート）。名前に `internet` と入っていても、Google 側で宛先が Google API と判定され、通信は Google のネットワーク内に留まります。ルート名だけを見て「公開インターネットに出ている」と誤解しないようにします。なお Compute Engine VM から GCS 等の Google API を呼ぶときは、実行 SA の IAM ロールに加えて VM 作成時の **OAuth アクセススコープ（`--scopes`）** も許可されている必要があります。',
       },
       {
         heading: 'Public Cloud NAT と Cloud Router の役割分担、および PGA 自動有効化の相互作用',
-        body: '外部 IP なしの VM から一般インターネット（外部 SaaS API、OS のパッケージ更新、外部 Webhook 送信など）へ出ていくには、リージョナルな **Public Cloud NAT** を構成します。相手先から「固定の送信元 IP を許可リストへ登録してほしい」と求められた場合は、自動割り当てではなく **手動割り当ての静的外部 IP** を Cloud NAT に紐づけます。\nここで混同しやすい裏方が 2 つあります。\n1. **Cloud Router は設定を管理するコントロールプレーン**：Public Cloud NAT を作る際に Cloud Router が必要ですが、実データパケットが Cloud Router という箱に集まって転送されるわけではありません（設定情報を配布する役割です）。\n2. **Public Cloud NAT と PGA の相互作用**：サブネット範囲に Public Cloud NAT を適用すると、**その範囲の Private Google Access は自動的に有効になり（手動無効化不可）、対象となる Google API 向け通信には Public NAT によるアドレス変換が行われず Google 内部網のまま届きます**。つまり「NAT を入れたら GCS も外部 SaaS も通った」という現象が起きても、GCS 宛ての通信が NAT の固定外部 IP へ変換されているわけではないのです。なお NAT 稼働中に有効になるのは実効上の PGA であり、サブネット自体の設定値（`privateIpGoogleAccess`）が自動で ON に書き換わるわけではないため、もともと PGA が OFF だったサブネットから **Public Cloud NAT を削除するときは、削除後に Google API 通信が途切れないよう、先にサブネットの PGA を明示的に ON へ設定・確認してから NAT を削除** します。',
+        body: '外部 IP なしの VM から一般インターネット（外部 SaaS API、OS パッケージ更新など）へ出ていくには、リージョナルな **Public Cloud NAT** を構成します。相手先の IP 許可リストへ固定 IP を登録するなら、自動割り当てではなく **手動割り当ての静的外部 IP** を紐づけます。\nここで混同しやすい裏方が 2 つあります。\n1. **Cloud Router は設定を管理するコントロールプレーン**：Public Cloud NAT の作成時に Cloud Router が必要ですが、実データパケットが Cloud Router に集まって転送されるわけではありません（設定情報を配布する役割です）。\n2. **NAT 稼働中の PGA 自動有効化（GCS は NAT 変換されない）**：サブネット範囲に Public Cloud NAT を適用すると、その範囲の Private Google Access は自動で有効（手動無効化不可）となり、対象となる Google API 向け通信は NAT 変換されず Google 内部網のまま届きます。「NAT を入れたら GCS も通った」としても、GCS 通信が NAT の固定外部 IP へ変換されているわけではありません。\n3. **NAT 削除時の罠（実効 PGA vs サブネット設定値）**：NAT 稼働中に有効になるのは実効上の PGA であり、サブネット自体の設定値（`privateIpGoogleAccess`）が自動で ON に書き換わるわけではありません。もともと PGA が OFF だったサブネットから Public Cloud NAT を削除するときは、先にサブネットの PGA を明示的に ON へ設定・確認してから NAT を削除します。',
         callout:
           '課金の罠：手動で予約した静的外部 IP は、Cloud NAT 自体を削除しても自動解放されず「未使用の静的 IP」として課金が続きます。後片付けでは必ず静的外部 IP も明示的に解放します。',
       },
@@ -976,19 +995,19 @@ export const WEEK05_LESSONS: LessonData[] = [
     decisionCasesTitle: '外部 IP なし VM の外向き／受信要件別の選定',
     decisionCases: [
       {
-        situation: '外部 IP なし VM から Cloud Storage や BigQuery だけへアクセスしたい（一般外部への出口は不要）',
+        situation: '外部 IP なし VM から GCS・BigQuery のみ利用（外部出口不要）',
         choice: 'サブネットの Private Google Access（PGA）を有効化（Cloud NAT は作らない）',
         whyAndTradeoff:
           'NAT の時間課金・データ処理課金も不要で、不要な外部インターネット送信経路を開かずに済む。',
       },
       {
-        situation: '外部 IP なし VM から外部パートナー SaaS へ送信し、相手先の IP 許可リストへ固定 IP を登録する',
+        situation: '外部 IP なし VM → 外部 SaaS へ固定送信元 IP で送信',
         choice: 'リージョンに Cloud Router ＋ Public Cloud NAT（手動割り当ての静的外部 IP）を構成',
         whyAndTradeoff:
           '自動割り当て IP は将来増減・変化し得るため許可リスト用途には手動の静的 IP が必要。NAT 作成で対象サブネットの PGA も自動有効になる。',
       },
       {
-        situation: '外部パートナーから VM 上の HTTPS API へ新規 Webhook リクエストを受け取りたい',
+        situation: '外部パートナー → VM の HTTPS API へ新規 Webhook 受信',
         choice: 'Cloud Load Balancing などの外部受信入口を前段に配置（Cloud NAT は使えない）',
         whyAndTradeoff:
           'Cloud NAT は内→外の新規接続とその応答だけを扱う送信専用。変換表にない外からの新規接続は破棄される。',
@@ -1026,11 +1045,11 @@ export const WEEK05_LESSONS: LessonData[] = [
       episodeLabel: '第5週・Part 4',
       hookTitle: 'Cloud Run を VPC の中にある箱だと思ったら、FW も外部通信も全部ズレた',
       request:
-        'いよいよ製品マニュアル回答アプリ（`manual-api` on Cloud Run）を VPC 内の検索 VM（`10.50.1.10:8080`）と外部 SaaS の両方へ繋ぎたい。さらに社内専用 API へ変える場合は、インターネットからの直接到達も閉じたい。',
+        'Cloud Run（`manual-api`）を VPC 内の検索 VM（`10.50.1.10:8080`）と外部 SaaS へ繋ぎ、社内専用 API 化時は外部からの直接到達も閉じたい。',
       goal:
-        'Cloud Run の受信（Ingress＋IAM）と送信（Direct VPC Egress：`private-ranges-only` vs `all-traffic`）の非対称構造、宛先 VM の Ingress FW の制約、IP 容量、そして「新リビジョンが作られる変更／作られない変更」の境界を正確に判断できるようになる。',
+        '受信（Ingress × IAM）と送信（Direct VPC Egress）の非対称構造、宛先 VM FW の CIDR 制約、IP 容量、リビジョン境界を判断できるようになる。',
       challenge:
-        '「VPC ファイアウォールで Cloud Run への受信を絞れる？」「検索 VM の Ingress FW に Cloud Run のタグや実行 SA を書けばよい？」「`all-traffic` なら全部通る？」「NAT を足したら Cloud Run も再デプロイされる？」という受信経路・送信元識別・外部通信・リビジョンの 4 点を確認する必要がある。',
+        '「VPC FW で受信を絞れる？」「検索 VM へタグや SA を書ける？」「`all-traffic` なら全部通る？」「NAT 追加で新版が増える？」の 4 点を解きほぐす。',
       nextBridge: {
         nextLabel: '第5週の実測ラボへ進む（ラボタブで 8 段階を検証）',
         teaser:
@@ -1087,11 +1106,11 @@ export const WEEK05_LESSONS: LessonData[] = [
     deepDiveParagraphs: [
       {
         heading: '受信側（接続①）：Ingress 3 段階 × IAM の 2 関所（VPC FW は効かない）',
-        body: '利用者や他サービスから Cloud Run の `*.run.app` へ届く HTTP リクエストは、常に Google Frontend（入口プロキシ）が受けます。**VPC ファイアウォールは Cloud Run の受信には効きません**。\n代わりに入口で効くのが **Ingress 設定** です。\n・`all`：インターネットを含むすべての経路から受信を許可（既定）。\n・`internal`：**同一プロジェクトの VPC ネットワーク** や一部 Google サービス（Pub/Sub・Eventarc 等）からの内部送信元のみ許可。別プロジェクトの任意 VPC からのアクセスは内部扱いにならず、外部から当たると条件により `404` 等で拒否されます。\n・`internal-and-cloud-load-balancing`：`internal` に加え、外部アプリケーションロードバランサー（第 6 週）経由も許可。\n\n重要なのは、**`ingress=internal` を通過したあとも、認証が必要なサービスなら IAM（`roles/run.invoker`）の関所が別途残る** 点です。また外部 IP なしの同一プロジェクト VPC 内 VM から `internal` な Cloud Run を呼ぶにはサブネットの PGA が必要で、別の Cloud Run サービスから通常の `*.run.app` URL へ呼ぶ場合もそのままでは外部経路扱いになるため、Direct VPC Egress（`all-traffic`）＋サブネット PGA や内部 LB を通す構成が要ります。',
+        body: '利用者や他サービスから Cloud Run の `*.run.app` へ届く HTTP リクエストは、常に Google Frontend（入口プロキシ）が受けます。**VPC ファイアウォールは Cloud Run の受信には効きません**。\n代わりに入口で効くのが **Ingress 設定** です。\n・`all`：インターネットを含むすべての経路から受信を許可（既定）。\n・`internal`：**同一プロジェクトの VPC ネットワーク** や一部 Google サービス（Pub/Sub・Eventarc 等）からの内部送信元のみ許可。別プロジェクトの任意 VPC からのアクセスは内部扱いにならず、外部から当たると条件により `404` 等で拒否されます。\n・`internal-and-cloud-load-balancing`：`internal` に加え、外部アプリケーションロードバランサー（第 6 週）経由も許可。\n\n重要なのは、**`ingress=internal` を通過したあとも、認証が必要なサービスなら IAM（`roles/run.invoker`）の関所が別途残る** 点です。また外部 IP なしの同一プロジェクト VPC 内 VM から `internal` な Cloud Run を呼ぶにはサブネットの PGA が必要で、DNS カスタマイズなしの通常構成では別の Cloud Run サービスから通常の `*.run.app` URL へ呼ぶ場合も、呼び出し元の Cloud Run 自体が VPC の外にあるためそのままでは外部経路扱いになり、Direct VPC Egress（`all-traffic`）で同一プロジェクト VPC 経由にしたうえでサブネット PGA を通す構成（または内部 LB のプライベート IP 経由）が要ります（なお呼び出し元が他に一般外部へも通信するなら Public Cloud NAT も必要になります）。',
       },
       {
         heading: '送信側（接続②・③）：Direct VPC Egress の 2 モード・FW 制約・IP 容量計算',
-        body: 'Cloud Run から VPC 内のプライベート VM 等へ通信する現在の推奨方式が **Direct VPC Egress** です（専用の常駐コネクタ VM を管理する旧来の VPC Access Connector と違い、サブネットから直接一時プライベート IP を借りて通信します）。\n・**`private-ranges-only`（既定）**：`10.x` 等のプライベート IP 宛て（および DNS 設定時の特定 Google API 範囲 `199.36.153.8/30` 等）だけを VPC へ流し、一般公開 IP の外部 SaaS 等は VPC を通らず Google 既定経路で直接外へ出ます。\n・**`all-traffic`**：一般公開 IP 宛ても含め全送信を VPC へ流します。相手先へ **固定の送信元パブリック IP** を提示したいときに使いますが、**代替の外部送信プロキシ等がない VPC 構成では Public Cloud NAT がないと一般外部サイトへの通信がすべて失敗** します。また `all-traffic` では GCS や Firestore といった **Google API 宛ても VPC を通る** ため、NAT を置かない構成では接続サブネットの **PGA を ON** にしておかないと Google API 向けも届かなくなります。\n\nここで実務・試験とも最重要な制約が 2 つあります。\n1. **宛先 VM の Ingress FW では、送信元に Cloud Run のネットワークタグやサービス ID（SA）を指定できない**：許可できるのは **Cloud Run が使うサブネットの IP 範囲（CIDR）** のみです（ネットワークタグを指定できるのは Cloud Run 側の Egress FW のみ。サービスアカウントによる VPC FW 指定は Direct VPC Egress では非対応）。同じサブネットに別部署の Cloud Run や VM を同居させると、そのサブネット CIDR 許可で全ワークロードが検索 VM へ入れてしまうため、**アクセス制御の粒度を守る目的でも専用サブネットの分離** が重要になります。\n2. **IP 容量計画**：サブネットは最低 **`/26`**（利用可能 60 個）が必要で、定常時はコンテナインスタンス数の **2 倍** の IP を消費し、16 個（`/28`）単位で予約され、スケールダウン後も **最大 20 分間保持** されます。たとえば旧リビジョン 12 台から新リビジョン 18 台へ切り替える場面では `(12 + 18) × 2 = 60` 個に達し、16 個単位予約の余裕まで含めると `/26`（利用可能 60 個）では枯渇リスクが高くなります。専用化（誰を同居させるか）と容量設計（`/25` や `/24` の確保）は別々に確認します。',
+        body: 'Cloud Run から VPC 内のプライベート VM 等へ通信する現在の推奨方式が **Direct VPC Egress** です（専用の常駐コネクタ VM を管理する旧来の VPC Access Connector と違い、サブネットから直接一時プライベート IP を借りて通信します）。\n・**`private-ranges-only`（既定）**：`10.x` 等のプライベート IP 宛て（および DNS 設定時の Google API 用プライベート範囲 `private.googleapis.com` の `199.36.153.8/30` 等）だけを VPC へ流し、一般公開 IP の外部 SaaS 等は VPC を通らず Google 既定経路で直接外へ出ます。\n・**`all-traffic`**：一般公開 IP 宛ても含め全送信を VPC へ流します。相手先へ固定送信元パブリック IP を提示したいときに使いますが、代替の外部送信プロキシ等がない VPC 構成では **Public Cloud NAT がないと一般外部サイトへの通信がすべて失敗** します。また `all-traffic` では GCS や Firestore といった Google API 宛ても VPC を通るため、NAT を置かない構成では接続サブネットの PGA を ON にしておかないと Google API 向けも届かなくなります。\n\n実務・試験とも最重要な制約が 2 つあります。\n1. **宛先 VM の Ingress FW では、送信元に Cloud Run のタグや SA を指定できない**：許可できるのは Cloud Run が使う **サブネットの IP 範囲（CIDR）** のみです（ネットワークタグを指定できるのは Cloud Run 側の Egress FW のみ。サービスアカウントによる VPC FW 指定は Direct VPC Egress では非対応）。他部署のサービスや VM と同居させると意図しない通信まで許可されてしまうため、アクセス制御の粒度を守る目的でも専用サブネットの分離が重要です。\n2. **IP 容量計画（`/26` 枯渇リスク）**：サブネットは最低 `/26`（先頭 2・末尾 2 予約で利用可能 60 個）が必要で、Google の設計目安として最大インスタンス数の **2 倍** の IP を見込み（一時的に 2 倍まで消費し得るため）、16 個（`/28`）単位で予約され、スケールダウン後も最大 20 分間保持されます。旧リビジョン 12 台＋新リビジョン 18 台の切替では `(12 + 18) × 2 = 60` 個に達し、16 個単位予約の余裕まで含めると `/26` では枯渇リスクが高くなります。専用化（誰を同居させるか）と容量設計（`/25` や `/24` の確保）は別々に確認します。',
       },
       {
         heading: 'ネットワーク設定を変えると、新しいリビジョンは作られるか',
@@ -1103,19 +1122,19 @@ export const WEEK05_LESSONS: LessonData[] = [
     decisionCasesTitle: 'Cloud Run × VPC 接続の場面別設計',
     decisionCases: [
       {
-        situation: 'Cloud Run から VPC 内検索 VM へ繋ぎ、外部 SaaS は固定 IP 不要でそのまま呼びたい',
+        situation: 'VPC 内検索 VM へ接続＋外部 SaaS は固定 IP 不要',
         choice: 'Direct VPC Egress（`vpc-egress=private-ranges-only`）＋用途分離した専用サブネット（必要容量に応じた `/26`〜`/24`）＋検索 VM の Ingress FW にそのサブネット CIDR を許可',
         whyAndTradeoff:
           'Cloud NAT の課金も運用も不要。専用サブネット化で他サービスの巻き込み許可を防ぎ、さらに最大インスタンス数と切替重複に応じた CIDR サイズを選ぶことで IP 枯渇も防げる。',
       },
       {
-        situation: 'Cloud Run から外部決済 SaaS へ呼び出す際、相手先が固定送信元 IP の許可リストを必須とした',
+        situation: '外部決済 SaaS へ固定送信元 IP の許可リストで接続',
         choice: '`vpc-egress=all-traffic` ＋リージョンに静的外部 IP 手動割り当ての Public Cloud NAT を追加',
         whyAndTradeoff:
           '`private-ranges-only` のままでは外部通信が VPC を通らず NAT IP にならない。`all-traffic` 変更で新リビジョンは 1 つ増える（再ビルド不要）。',
       },
       {
-        situation: '社内専用 API として Cloud Run をインターネットから遮断し、同一プロジェクトの外部 IP なしの特定 VM だけから呼びたい',
+        situation: '社内専用 Cloud Run を同一プロジェクトの特定 VM のみから呼ぶ',
         choice: 'Cloud Run を `ingress=internal` ＋認証必須にし、その VM 専用の SA（他ワークロードが利用できない SA）にだけ `roles/run.invoker` を付与、VM 側サブネットの PGA を ON',
         whyAndTradeoff:
           'VPC FW では Cloud Run 受信を制御できない。`ingress=internal` で同一プロジェクト VPC 等の内部経路に絞り、さらに専用 SA への Invoker 限定で「同一プロジェクトの他リソースからの呼び出し」も防ぐ二段構えにする。',
