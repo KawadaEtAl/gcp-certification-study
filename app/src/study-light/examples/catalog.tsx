@@ -9,7 +9,14 @@ import { Week0Overview } from './Week0Overview';
 import { Permissions } from './Permissions';
 import { Hierarchy } from './Hierarchy';
 import { BillingLag } from './BillingLag';
-import { AuthPaths, OverviewMap, ServiceVsJob, Traffic, Capacity, RegistryFlow } from './Patterns';
+import { AuthPaths } from './Patterns';
+import {
+  Week2OverviewViz,
+  Week2ServiceVsJobViz,
+  Week2RevisionTrafficViz,
+  Week2ScalingViz,
+  Week2RegistryViz,
+} from './Week2Patterns';
 import {
   Week3OverviewMap, StorageVersioningViz, FirestorePointerViz, CloudTasksIdempotencyViz, SchedulerIntegrationViz,
 } from './Week3Patterns';
@@ -85,6 +92,8 @@ function unit(
 
 const releaseScope =
   '切り戻し時間や台数は説明用の例です。実際の反映時間・稼働台数・費用を保証するものではありません。';
+const scaleScope =
+  '起動時間・処理時間・待機期限は説明用の例です。実際の挙動や課金はリージョンのクォータと最新の公式仕様を確認してください。';
 const deliveryScope = '図の時刻と試行回数は一例です。配信結果は宛先の応答と再試行設定で変わります。';
 const obsScope = '図の件数・遅延・保持条件は設計例です。実環境では各サービスの最新クォータと料金を確認してください。';
 const netScope = '図の IP 範囲・ポート・優先度は説明用の例です。実環境ではプロジェクトの CIDR 計画・クォータ・料金を確認してください。';
@@ -99,11 +108,11 @@ export const units: Unit[] = [
     () => <BillingLag />,
     'ここで扱うのは通知のみの予算です。支出上限を設定する予算は含みません。利用量の制御にかかる時間や請求総額は保証されません。',
   ),
-  unit('w02-p0', () => <OverviewMap />, releaseScope),
-  unit('w02-p1', () => <ServiceVsJob />),
-  unit('w02-p2', Traffic, releaseScope),
-  unit('w02-p3', Capacity, releaseScope),
-  unit('w02-p4', () => <RegistryFlow />),
+  unit('w02-p0', () => <Week2OverviewViz />),
+  unit('w02-p1', () => <Week2ServiceVsJobViz />),
+  unit('w02-p2', Week2RevisionTrafficViz, releaseScope),
+  unit('w02-p3', Week2ScalingViz, scaleScope),
+  unit('w02-p4', () => <Week2RegistryViz />),
   unit('w03-p0', Week3OverviewMap),
   unit('w03-p1', StorageVersioningViz),
   unit('w03-p2', FirestorePointerViz),

@@ -104,7 +104,7 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     term: 'HTTP ステータス',
     subtitle: 'HTTP Status Codes',
     category: 'basics',
-    lessons: ['w01-p1', 'w01-p2', 'w03-p3', 'w03-p4', 'w05-p0'],
+    lessons: ['w01-p1', 'w01-p2', 'w02-p1', 'w02-p2', 'w02-p3', 'w03-p3', 'w03-p4', 'w05-p0'],
     aliases: ['200', '401', '403', '404', '502', '504', 'Permission Denied', '認可エラー'],
     summary:
       'HTTP 通信の結果を伝える 3 桁の応答番号。`200` は成功、`202` は受付済み（完了は非同期）、`204` は成功（本文なし）。`400` は不正な要求、`401` は認証が必要、`403` はアクセス拒否、`404` は対象なし、`409` は状態競合、`412` は前提条件の不一致、`429` は要求過多、`500` はサーバー内部エラー、`502` は Bad Gateway（下流サーバーからの不正応答・接続失敗）、`503` は一時的な利用不能、`504` は Gateway Timeout（下流サーバーの応答タイムアウト）を示す。',
@@ -473,7 +473,7 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     term: 'クォータ（割り当て）',
     subtitle: 'Quotas & System Limits',
     category: 'w01-p4',
-    lessons: ['w01-p4'],
+    lessons: ['w01-p4', 'w02-p3'],
     aliases: ['割り当て', 'システム上限', 'リミット'],
     summary:
       'API リクエスト数や vCPU 数など、サービスごとのリソース利用量を同期的に頭打ちにする上限設定。',
@@ -487,12 +487,12 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     term: 'max-instances（最大インスタンス数）',
     subtitle: 'Cloud Run Scaling Limit',
     category: 'w01-p4',
-    lessons: ['w01-p4'],
+    lessons: ['w01-p4', 'w02-p3'],
     aliases: ['スケール上限', '最大インスタンス', '同時実行数'],
     summary: 'Cloud Run がアクセス急増時に自動スケールで増やせるコンテナ数の上限設定。',
     analogy: '混雑時に増やせるレジ台数の上限。',
     examPoint:
-      'リクエスト到達時に同期的に判定されるため、バグやスパイクによる想定外の課金暴走を物理的に頭打ちにできる。',
+      '急激なトラフィック変動時には一時的に超過する場合もあるため絶対の硬い壁ではないが、バグやスパイクによる想定外の課金暴走や下流 DB の接続枯渇を抑える上限目安として機能する。',
     relatedIds: ['cloud-run', 'quotas', 'billing-budget'],
   },
   {
@@ -519,7 +519,7 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     lessons: ['w02-p0', 'w02-p1'],
     aliases: ['サービス', 'ジョブ', 'バッチ', 'Execution', 'Task', 'CLOUD_RUN_TASK_INDEX'],
     summary:
-      '同じ Cloud Run でも実行契約が根本的に異なる 2 形態。「サービス」は HTTP ポート（`$PORT`）をリッスンし続け、リクエストを受けて応答を返す Web API / 受付向け。「ジョブ」はポートを持たず、起動されたら処理を実行し、全タスクが完了（終了コード `0`）した時点で終了するバッチ向け。ジョブは 1 回の実行（Execution）で複数タスク（Task 0〜N-1）を並列起動し、`CLOUD_RUN_TASK_INDEX` で作業を分担できる。',
+      '同じ Cloud Run でも実行契約が根本的に異なる 2 形態。「サービス」は HTTP ポート（`$PORT`）をリッスンし続け、リクエストを受けて応答を返す Web API / 受付向け。「ジョブ」はポートを持たず、起動されたら処理を実行し、全タスクが完了（終了コード `0`）またはリトライ上限超過で終了するバッチ向け。ジョブは 1 回の実行（Execution）で複数タスク（Task 0〜N-1）を並列起動し、`CLOUD_RUN_TASK_INDEX` で作業を分担できる。',
     analogy:
       'サービス＝窓口で常にお客さんの問い合わせを待ち受けて返事をする「案内カウンター」、ジョブ＝閉館後に 10 人チームで倉庫の棚卸しを分担し、終わったら電気を消して帰る「夜間作業班」。',
     examPoint:
@@ -549,11 +549,11 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     lessons: ['w02-p0', 'w02-p2', 'w02-p3'],
     aliases: ['不変', 'イミュータブル', 'スナップショット', '版', '設定の3階層'],
     summary:
-      'Cloud Run サービスをデプロイするたびに生成される、「コンテナイメージのダイジェスト・環境変数・CPU/メモリ・同時実行数・`min/max-instances`・実行時 SA」を丸ごと凍結した 1 時点の版（スナップショット）。一度作られたリビジョンの中身は後から上書きできず、設定を 1 項目変えるたびに新しいリビジョンが 1 つ増える。',
+      'Cloud Run サービスをデプロイするたびに生成される、「コンテナイメージのダイジェスト・環境変数・CPU/メモリ・同時実行数・実行時 SA」などを丸ごと凍結した 1 時点の版（スナップショット）。一度作られたリビジョンの中身は後から上書きできず、同じ `@sha256:` イメージのままでも環境変数や同時実行数を変えてデプロイすると新しいリビジョンが 1 つ増える。',
     analogy:
       '印刷・製本が終わって奥付が付いた「第1版・第2版の本」。誤植を直すときは第1版の紙を消しゴムで書き直すのではなく、修正済みの第2版を新しく発行し、第1版も書棚に残しておく。',
     examPoint:
-      '「リビジョン（どの版か）」と「インスタンス（その版を今何台動かしているか）」の混同が最頻出のつまずき。また「サービス設定（トラフィック比率・入口認証）」を変えても新リビジョンは作られないが、「リビジョン設定（環境変数・スケール上限等）」を変えると必ず新リビジョンが作られる点も押さえる。',
+      '「イメージ（`@sha256:` の完成品箱）」「リビジョン（イメージ＋設定の固定版）」「インスタンス（稼働台数）」の 3 つを混同しないことが重要。トラフィック比率や入口認証（サービス設定）を変えても新リビジョンは作られないが、環境変数や同時実行数（リビジョン設定）を変えると必ず新リビジョンが作られる（なお `min/max-instances` はサービス単位・リビジョン単位の両方で設定できる）。',
     relatedIds: ['traffic-split', 'revision-tag', 'rollback', 'tag-vs-digest', 'concurrency'],
   },
   {
@@ -568,7 +568,7 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     analogy:
       '新メニューをいきなり全席に切り替えず、まず 10% のテーブルで味や提供速度を確かめ、問題なければ半分、最後に全席へ広げる進め方。',
     examPoint:
-      '本番安全リリースの王道は「① `--no-traffic --tag v2` で 0% デプロイ＆タグ URL 検証 → ② `update-traffic` で 10% カナリア観測 → ③ 50% → 100%」。なお割合配分は確率的な振り分けであり、個々の特定リクエストの行き先を固定保証するものではない。',
+      '安全な段階リリースの手順は「① `--no-traffic --tag=ver2`（小文字英数字とハイフンで指定）で 0% 配備＆タグ URL 検証 → ② `update-traffic` で 10% カナリア観測 → ③ 50% → 100%」。なお割合配分は確率的な振り分けであり、個々の特定リクエストの行き先を固定保証するものではない。',
     relatedIds: ['revision', 'revision-tag', 'rollback', 'startup-probe'],
   },
   {
@@ -579,11 +579,11 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     lessons: ['w02-p0', 'w02-p2'],
     aliases: ['タグURL', '0%デプロイ', '--no-traffic', '--tag'],
     summary:
-      '特定のリビジョンに名前（例：`v2` や `canary`）を付けると、本番 URL とは別に `https://v2---<service-url>` という専用 URL が自動発行される仕組み。`--no-traffic` と組み合わせれば、本番トラフィックを 1% も流さずに新リビジョン単体をクラウド実環境で直接テストできる。',
+      '特定のリビジョンに名前（例：`ver2` や `cand`、小文字英数字とハイフンで指定）を付けると、本番 URL とは別に専用検証 URL（例：`https://ver2---<サービスホスト>`。新形式の URL `*.asia-northeast1.run.app` では自動発行された出力値を確認して使う）が発行される仕組み。`--no-traffic` と組み合わせれば、本番トラフィックを 1% も流さずに新リビジョン単体をクラウド実環境で直接テストできる。',
     analogy:
       '一般客用の正面入口（本番 URL）は旧窓口へ 100% 案内したまま、担当者だけが新窓口へ直通できる「テスト専用ドア」を用意するイメージ。',
     examPoint:
-      '超頻出の誤解：「タグ URL はテスト用だから認証なしで叩ける」は誤り。非公開サービス（`--no-allow-unauthenticated`）では、タグ URL にも本番と同じ入口 IAM（`roles/run.invoker` と ID トークン）が厳格に適用される。',
+      'よくある誤解：「タグ URL はテスト用だから認証なしで叩ける」は誤り。非公開サービス（`--no-allow-unauthenticated`）では、タグ URL にも本番と同じ入口 IAM（`roles/run.invoker` と ID トークン）が適用される。また本番配分を 0% に戻した後もタグを外さない限りタグ URL は直通し続ける。',
     relatedIds: ['traffic-split', 'revision', 'run-invoker', 'startup-probe'],
   },
   {
@@ -603,7 +603,7 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
   },
   {
     id: 'expand-and-contract',
-    term: '後方互換スキーマ変更（Expand & Contract）',
+    term: '後方互換スキーマ変更（Expand and Contract）',
     subtitle: 'Zero-Downtime Schema Migration',
     category: 'w02',
     lessons: ['w02-p2'],
@@ -643,7 +643,7 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     analogy:
       'カフェ店員 1 人が「お湯を沸かす待ち時間」の間に別の注文も同時に取れる仕組み。1 人で同時に 80 件回せるなら、80 人来ても店員を 80 人呼ぶ必要がない。',
     examPoint:
-      '必要台数の基本式は `ceil(同時リクエスト数 ÷ Concurrency)`（実際の台数は CPU 使用率やスケール設定にも左右される）。CPU を 100% 使い切る重い計算処理やスレッド非安全なアプリでは、あえて `concurrency=1`〜少数へ下げる判断に反転する。',
+      '必要台数の基本式は `同時リクエスト数 ÷ Concurrency` の切り上げ（実際の台数は CPU 使用率やスケール設定にも左右される）。CPU を 100% 使い切る重い計算処理やスレッド非安全なアプリでは、あえて `concurrency=1`〜少数へ下げる判断に反転する。',
     relatedIds: ['cold-start', 'max-instances', 'min-instances', 'scale-to-zero'],
   },
   {
@@ -669,11 +669,11 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     lessons: ['w02-p3'],
     aliases: ['最小インスタンス', 'アイドル課金', 'ウォーム待機'],
     summary:
-      'リクエストがゼロの時間帯でも、指定した台数のコンテナインスタンスを常時起動・ウォーム待機させておくリビジョン層の設定。デフォルトは `0`（アクセスゼロ時は 0 台に縮小）。',
+      'リクエストがゼロの時間帯でも、指定した台数のコンテナインスタンスを常時起動・ウォーム待機させておく設定（Cloud Run ではサービス単位・リビジョン単位の両方で設定可能）。既定は `0`（アクセスゼロ時は 0 台に縮小）。',
     analogy:
       'お客さんが来ない夜間や朝一番でも、レジの前に店員を 1 人常駐させておく運用。初回のお客さんを待たせない代わりに、待機時間分の人件費（アイドル料金）が掛かる。',
     examPoint:
-      '「初回レイテンシ削減 vs アイドル課金」の典型的なトレードオフ。本番ユーザー向け API は `min-instances=1` 以上でコールドスタートを防ぎ、個人サンドボックスや開発環境は `min-instances=0` にして無駄な課金を防ぐのが基本。',
+      '「初回レイテンシ削減 vs アイドル課金」のトレードオフ。本番ユーザー向け API は `min-instances=1` 以上で 1 台目をウォーム待機させ、開発環境は `0` にして無駄な課金を防ぐ。なお `min-instances=1` でも同時急増で 2 台目以降が必要になったときは新規起動待ちが起き得る。',
     relatedIds: ['cold-start', 'scale-to-zero', 'max-instances', 'cpu-allocation'],
   },
   {
@@ -684,24 +684,24 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     lessons: ['w02-p1', 'w02-p3'],
     aliases: ['CPU ブースト', 'Startup CPU Boost', 'リクエストベース課金', '常時割り当て'],
     summary:
-      'Cloud Run サービスの標準は「リクエスト処理中のみ CPU を割り当て（リクエストベース課金）」で、応答を返すと CPU が極端に絞られる。また「起動時 CPU ブースト」を有効にすると、コンテナの起動瞬間だけ一時的に CPU を増強し、常時コストを増やさずにコールドスタート時間を短縮できる。',
+      'Cloud Run サービスの標準は「リクエスト処理中のみ CPU を割り当て（リクエストベース課金）」で、応答を返すと CPU が極端に絞られる。一方「インスタンスベース課金（常時割り当て）」はインスタンス稼働中ずっと CPU を使えるが常時課金になり、HTTP 応答後の裏処理は依然スケールインや再配備で保護されない。また「起動時 CPU ブースト」を有効にすると、コンテナの起動瞬間だけ一時的に CPU を増強し、常時コストを増やさずにコールドスタート時間を短縮できる。',
     analogy:
       '通常時はお客さんが来たときだけコンロに火を点け、朝一番の立ち上げの数秒間だけ強火（ブースト）にして素早く温める厨房運用。',
     examPoint:
-      'リクエストベース課金では応答後のバックグラウンド処理が途中で止まる（だから夜間バッチはジョブへ分ける）。またコールドスタート対策として `min-instances` を増やす前に、イメージ軽量化と起動時 CPU ブーストを併用するのがベストプラクティス。',
+      'リクエストベース課金では応答後のバックグラウンド処理が途中で止まり、インスタンスベース課金にしてもデプロイや終了時の保護・並列タスク単位の再試行は得られない（だから夜間バッチはジョブへ分ける）。またコールドスタート対策として `min-instances` を増やす前に、イメージ軽量化と起動時 CPU ブーストを併用するのがベストプラクティス。',
     relatedIds: ['cold-start', 'cloud-run-service-vs-job', 'min-instances'],
   },
   {
     id: 'scale-to-zero',
-    term: 'スケール・トゥ・ゼロと 待機期限切れ（429）',
+    term: 'スケール・トゥ・ゼロと待機期限切れ（429）',
     subtitle: 'Scale-to-Zero & Max-Instances Throttling (HTTP 429)',
     category: 'w02',
     lessons: ['w02-p3'],
     aliases: ['スケール・トゥ・ゼロ', 'ゼロスケール', '429', 'Too Many Requests'],
     summary:
-      '`min-instances=0` ではトラフィックがないときに稼働台数が 0 台まで縮み課金ゼロ（スケール・トゥ・ゼロ）になる。逆にトラフィック急増で `max-instances × concurrency` の処理上限に達すると、超過リクエストは空きができれば処理され、待機期限までに空きがなければ `429 Too Many Requests` で同期的に拒否される。',
+      '`min-instances=0` ではトラフィックがないときに稼働台数が 0 台まで縮み課金ゼロ（スケール・トゥ・ゼロ）になる。逆にトラフィック急増で `max-instances × concurrency` の同時処理枠を超えると、溢れたリクエストは待機列に入り、待機期限内に枠が空けば処理され、期限までに空かなければ `429 Too Many Requests` が返される。',
     analogy:
-      '暇なときは店を閉めて家賃ゼロにし、大混雑時は入店上限ロープ（`max-instances`）で止めることで、厨房（下流 DB）のパンクや人件費の暴走を防ぐ仕組み。',
+      '暇なときは店を閉めて家賃ゼロにし、大混雑時は入店上限ロープ（`max-instances`）で厨房（下流 DB）のパンクや人件費暴走を防ぐ仕組み。前の客の滞在時間（処理時間）が長引くほど列が進まず、時間切れ（429）が増える。',
     examPoint:
       '`max-instances` は「暴走課金ガード」だけでなく「裏側の Cloud SQL 等の最大接続数を超えないための安全弁」としても重要。上限を低く絞りすぎると通常ピークでも 429 が発生するため、想定同時リクエスト数 ÷ Concurrency から適正値を見積もる。',
     relatedIds: ['max-instances', 'min-instances', 'concurrency', 'quotas'],
@@ -763,7 +763,7 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     analogy:
       '店舗で接客する店員（実行時 SA）や工場の職人（ビルド用 SA）とは別に、倉庫（Artifact Registry）から店舗へコンテナ箱を運んでくる「Google 専属の配送員」。',
     examPoint:
-      '超頻出ひっかけ：別プロジェクトの共有 Artifact Registry からイメージを pull してデプロイするとき、`roles/artifactregistry.reader` を付ける対象は「実行時 SA」ではなく「本番プロジェクトの Cloud Run サービスエージェント」。実行時 SA に付けても pull の 403 は直らない。',
+      '別プロジェクトの共有 Artifact Registry からイメージを pull してデプロイするとき、`roles/artifactregistry.reader` を付ける pull 主体は「実行時 SA」ではなく「本番プロジェクトの Cloud Run サービスエージェント」。実行時 SA に付けても起動前の pull 権限不足（403）は解消しない（なお別プロジェクトのイメージを指定するデプロイ担当者／CI 側にも対象リポジトリの参照権限が必要）。',
     relatedIds: ['artifact-registry', 'cloud-build', 'runtime-sa', 'act-as'],
   },
   {
@@ -1008,7 +1008,7 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     term: '冪等性（Idempotency）と冪等キー',
     subtitle: 'Idempotency & Idempotency Key',
     category: 'basics',
-    lessons: ['w03-p0', 'w03-p3'],
+    lessons: ['w02-p1', 'w03-p0', 'w03-p3'],
     aliases: ['冪等性', 'べき等', 'Idempotency', '冪等キー', '二重処理防止'],
     summary:
       '英語の idempotent（同じ操作を何度繰り返しても結果が変わらない、という数学由来の語）が原義。同じ依頼 ID（冪等キー）を持つリクエストが 2 回・3 回届いても、DB への登録・課金・通知などの最終結果が「1 回だけ実行したとき」と完全に一致するように作る設計性質。',
@@ -1112,7 +1112,7 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
   },
   {
     id: 'exit-code',
-    term: '終了コード（Exit Code：`0` と `0` 以外）',
+    term: '終了コード（Exit Code：0 と 0 以外）',
     subtitle: 'Process Exit Status (0 = Success, Non-zero = Failure)',
     category: 'basics',
     lessons: ['w02-p1', 'w04-p1'],
@@ -1485,10 +1485,10 @@ export const LESSON_KEY_TERM_IDS: Record<LessonId, string[]> = {
   'w01-p3': ['resource-hierarchy', 'allow-inheritance', 'secret-manager', 'iam-deny', 'least-privilege', 'runtime-sa'],
   'w01-p4': ['billing-budget', 'quotas', 'max-instances', 'sync-vs-async', 'pubsub'],
   'w02-p0': ['container', 'artifact-registry', 'tag-vs-digest', 'revision', 'concurrency', 'cold-start', 'traffic-split', 'cloud-run-service-vs-job'],
-  'w02-p1': ['cloud-run-service-vs-job', 'cloud-scheduler', 'cpu-allocation', 'cloud-run', 'runtime-sa', 'sync-vs-async'],
-  'w02-p2': ['revision', 'traffic-split', 'revision-tag', 'rollback', 'startup-probe', 'expand-and-contract', 'run-invoker', 'tag-vs-digest'],
-  'w02-p3': ['concurrency', 'cold-start', 'min-instances', 'scale-to-zero', 'cpu-allocation', 'max-instances', 'quotas', 'startup-probe'],
-  'w02-p4': ['artifact-registry', 'tag-vs-digest', 'cloud-build', 'cloud-run-service-agent', 'cleanup-policy', 'container', 'runtime-sa'],
+  'w02-p1': ['cloud-run-service-vs-job', 'cloud-scheduler', 'cpu-allocation', 'cloud-run', 'runtime-sa', 'sync-vs-async', 'exit-code', 'http-status', 'idempotency'],
+  'w02-p2': ['revision', 'traffic-split', 'revision-tag', 'rollback', 'startup-probe', 'expand-and-contract', 'run-invoker', 'tag-vs-digest', 'http-status'],
+  'w02-p3': ['concurrency', 'cold-start', 'min-instances', 'scale-to-zero', 'cpu-allocation', 'max-instances', 'quotas', 'startup-probe', 'http-status'],
+  'w02-p4': ['artifact-registry', 'tag-vs-digest', 'cloud-build', 'cloud-run-service-agent', 'cleanup-policy', 'container', 'runtime-sa', 'ci-cd'],
   'w03-p0': ['object-versioning', 'firestore-document-model', 'snapshot-pointer-swap', 'cloud-tasks', 'idempotency', 'at-least-once', 'cloud-scheduler', 'backoff-retry'],
   'w03-p1': ['object-versioning', 'soft-delete-vs-versioning', 'object-lifecycle', 'snapshot-pointer-swap', 'cloud-storage', 'rollback'],
   'w03-p2': ['firestore-document-model', 'snapshot-pointer-swap', 'atomic-transaction', 'firestore-ttl', 'lease-intent-receipt', 'cloud-storage'],
