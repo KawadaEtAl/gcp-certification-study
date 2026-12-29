@@ -90,7 +90,7 @@ const WEEK05_LAB_FILL_ITEMS: FillInBlankItem[] = [
 const WEEK05_LAB_GUIDE: LabGuideData = {
   title: '第5週 統合実測ラボ：外部 IP なし VM と Direct VPC Egress の 8 段階検証',
   sandboxSummary:
-    '※ 第 5 週 Part 0〜4 を一通り学んだあと、まとめて 1 回実施する統合ラボです（各 Part の途中では事前予測メモだけでも進められます）。\nWeek 1〜4 の `manual-api` を壊さないよう、専用のカスタム VPC（`w5-vpc`）・サブネット（`10.50.1.0/26`）・外部 IP なし Debian VM（`w5-search-vm`）・最小 Python Cloud Run（`w5-probe-api`）を一時作成し、条件を 1 つずつ変えて挙動を実測します。既存の `week01-manual-api` は削除対象外です。',
+    '※ 第 5 週 Part 0〜4 を一通り学んだあと、まとめて 1 回実施する統合ラボです（各 Part の途中では事前予測メモだけでも進められます）。\nWeek 1〜4 の `manual-api` を壊さないよう、専用のカスタム VPC（`w5-vpc`）・サブネット（`10.50.1.0/26`）・外部 IP なし Debian VM（`w5-search-vm`）・最小 Python Cloud Run（`w5-probe-api`）を一時作成し、条件を 1 つずつ変えて挙動を実測します。既存の `week01-manual-api` は削除対象外です。\n※ 本番設計（図解）では検索 VM 用 `10.50.1.0/26` と Cloud Run 専用 `10.50.2.0/26` を分離しますが、このラボでは手順と後片付けを最小にするため `10.50.1.0/26` を共用します（そのため「専用サブネット分離による別サービス遮断」は本ラボの実測対象外です）。',
   predictions: [
     {
       id: 'p0-diag',
@@ -543,13 +543,13 @@ export const WEEK05_LESSONS: LessonData[] = [
       'URL を叩いてから応答が返るまでの 4 段階と、タイムアウト・接続拒否・HTTP 403/404 の見分け方から Week 5 の全体図を掴む',
     story: {
       episodeLabel: '第5週・導入',
-      hookTitle: '権限は完璧なのに、社内検索 VM へ繋いだ瞬間タイムアウトした',
+      hookTitle: '権限は完璧なのに、社内検索サーバーへ繋いだ瞬間タイムアウトした',
       request:
-        '第 4 週の `manual-api`（Cloud Run）から、社内限定 VPC の検索 VM（`search-vm`）と外部パートナー API へ安全に接続したい。',
+        '第 4 週までに作った `manual-api`（Cloud Run）の検索処理を、インターネットに公開しない社内専用の仮想マシン（`search-vm`）へ切り出したい。あわせて外部パートナー API にも安全に接続したい。',
       goal:
-        'Cloud Run から検索 VM（`tcp:8080`）へ問い合わせて 200 OK を返す構成を、経路・許可・入口まで含めて説明できるようになる。',
+        'Cloud Run から社内専用の検索 VM へ問い合わせて応答を返す流れを、通信の仕組み・経路・許可・入口まで含めて説明できるようになる。',
       challenge:
-        '実行時 SA に十分な IAM ロールを付けても接続はタイムアウトした。権限とは別に、どの接続のどの層で止まったか分解して見る必要がある。',
+        '実行時 SA に十分な IAM 権限を付けても接続はタイムアウトした。権限だけでは解決しない「ネットワークの層」を、既習の往復図から一段ずつほどく必要がある。',
       nextBridge: {
         nextLessonId: 'w05-p1',
         nextLabel: 'Part 1：VPC とサブネット設計（CIDR と予約 4 IP）へ',
@@ -668,13 +668,13 @@ export const WEEK05_LESSONS: LessonData[] = [
       '別リージョン間が VPN なしで届く理由、本番でカスタムモードを選ぶ要件、先頭 2 個・末尾 2 個の予約と拡張方向の制約を整理する',
     story: {
       episodeLabel: '第5週・Part 1',
-      hookTitle: '東京と米国に VM を置きたいのに、自動モードで作って後悔しかけた',
+      hookTitle: '東京と米国に VM を置きたいのに、自動作成の住所が社内網とぶつかりそうになった',
       request:
-        '東京（`asia-northeast1`）と米国（`us-central1`）にサブネットを置き、来年はオンプレ社内網（`10.128.0.0/16`）とも接続したい。',
+        '東京と米国の 2 拠点に社内専用の仮想マシンを置き、来年は自社のオンプレミス社内網（`10.128.0.0/16`）とも繋げる前提でネットワークの敷地を決めたい。',
       goal:
-        '将来の接続や拡張に耐える VPC モードと CIDR を設計し、予約 4 IP と拡張境界のルールを正確に計算できるようになる。',
+        'IP アドレスの範囲指定（CIDR）の読み方を掴み、将来の接続や拡張に耐える VPC とサブネットを自分で計算して設計できるようになる。',
       challenge:
-        '「自動モードなら楽では？」「`/24` は 256 台置けて、足りなければ右隣へ伸ばせばよいのでは？」という思い込みが衝突と拡張不能を招く。',
+        '「自動設定なら楽では？」「住所が足りなくなったら右隣へ伸ばせばよいのでは？」という直感が、アドレス衝突と拡張不能を招く。',
       nextBridge: {
         nextLessonId: 'w05-p2',
         nextLabel: 'Part 2：ルート選択とファイアウォール・IAP へ',
@@ -983,7 +983,7 @@ export const WEEK05_LESSONS: LessonData[] = [
     deepDiveParagraphs: [
       {
         heading: 'Private Google Access（PGA）：独立した装置ではなく「サブネットの機能設定」',
-        body: '**Private Google Access（PGA）** は、外部 IP を持たない VM から Cloud Storage・BigQuery・Artifact Registry・`internal` 設定の Cloud Run などの Google API へ、Google 内部ネットワークのまま到達できるようにする **サブネット単位の設定** です。独立した中継サーバー（ゲートウェイ箱）をパケットが経由するわけではありません。\nここで一見矛盾して見える重要な仕様があります。PGA を使うときも、VPC には通常 **`0.0.0.0/0 → default-internet-gateway` というルートが必要** です（または Google API 用プライベート範囲 `private.googleapis.com` の `199.36.153.8/30` 等へ向けるルート）。名前に `internet` と入っていても、Google 側で宛先が Google API と判定され、通信は Google のネットワーク内に留まります。ルート名だけを見て「公開インターネットに出ている」と誤解しないようにします。なお Compute Engine VM から GCS 等の Google API を呼ぶときは、実行 SA の IAM ロールに加えて VM 作成時の **OAuth アクセススコープ（`--scopes`）** も許可されている必要があります。',
+        body: '**Private Google Access（PGA）** は、外部 IP を持たない VM から Cloud Storage・BigQuery・Artifact Registry・`internal` 設定の Cloud Run などの Google API へ、Google 内部ネットワークのまま到達できるようにする **サブネット単位の設定** です。独立した中継サーバー（ゲートウェイ箱）をパケットが経由するわけではありません。\nここで一見矛盾して見える重要な仕様があります。PGA を使うときも、VPC には通常 **`0.0.0.0/0 → default-internet-gateway` というルートが必要** です（または Cloud DNS で `*.googleapis.com` を `private.googleapis.com` へ解決する設定と合わせて、`199.36.153.8/30` 等へ向けるルート）。名前に `internet` と入っていても、Google 側で宛先が Google API と判定され、通信は Google のネットワーク内に留まります。ルート名だけを見て「公開インターネットに出ている」と誤解しないようにします。なお Compute Engine VM から GCS 等の Google API を呼ぶときは、実行 SA の IAM ロールに加えて VM 作成時の **OAuth アクセススコープ（`--scopes`）** も許可されている必要があります。',
       },
       {
         heading: 'Public Cloud NAT と Cloud Router の役割分担、および PGA 自動有効化の相互作用',

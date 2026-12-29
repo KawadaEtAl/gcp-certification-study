@@ -1,7 +1,10 @@
 import { useId, useState, type ReactNode } from 'react';
-import { Arrow, Box, Mark, Plot, Switch } from './StudyPlot';
+import { GuidedText } from '../ui/Help';
+import { Arrow, Box, Plot, Switch } from './StudyPlot';
 
 const MONO = 'ui-monospace, SFMono-Regular, Menlo, monospace';
+
+type TextTone = 'ink' | 'green' | 'bad' | 'muted' | 'blue';
 
 function SubLabel({
   x,
@@ -16,7 +19,7 @@ function SubLabel({
   x: number;
   y: number;
   children: ReactNode;
-  tone?: 'ink' | 'green' | 'bad' | 'muted' | 'blue';
+  tone?: TextTone;
   align?: 'middle' | 'start' | 'end';
   size?: number;
   bold?: boolean;
@@ -38,41 +41,15 @@ function SubLabel({
   );
 }
 
-function BlueArrow({ d, dashed = false }: { d: string; dashed?: boolean }) {
-  const id = useId();
-  const color = '#1f5f7a';
-  return (
-    <g>
-      <defs>
-        <marker id={id} markerWidth="6" markerHeight="6" refX="5.5" refY="3" orient="auto">
-          <path d="M0 0L6 3L0 6Z" fill={color} />
-        </marker>
-      </defs>
-      <path
-        d={d}
-        stroke={color}
-        strokeWidth="1.8"
-        strokeDasharray={dashed ? '5 3' : undefined}
-        fill="none"
-        markerEnd={`url(#${id})`}
-      />
-    </g>
-  );
-}
-
-function UnreachedLine({ d }: { d: string }) {
-  return (
-    <path
-      d={d}
-      stroke="var(--figure-line)"
-      strokeWidth="1.6"
-      strokeDasharray="3 3"
-      fill="none"
-    />
-  );
-}
-
-function BiArrow({ d, tone = 'green', dashed = false }: { d: string; tone?: 'ink' | 'green' | 'bad' | 'muted'; dashed?: boolean }) {
+function BiArrow({
+  d,
+  tone = 'green',
+  dashed = false,
+}: {
+  d: string;
+  tone?: 'ink' | 'green' | 'bad' | 'muted';
+  dashed?: boolean;
+}) {
   const startId = useId();
   const endId = useId();
   const color = `var(--${tone})`;
@@ -99,12 +76,35 @@ function BiArrow({ d, tone = 'green', dashed = false }: { d: string; tone?: 'ink
   );
 }
 
+function UnreachedLine({ d }: { d: string }) {
+  return <path d={d} stroke="#8f9e96" strokeWidth="1.5" strokeDasharray="3 3" fill="none" />;
+}
+
+function Intro({ children }: { children: string }) {
+  return (
+    <div className="plot-intro">
+      {children
+        .split('\n')
+        .filter((line) => line.trim().length > 0)
+        .map((line, i) => (
+          <p key={i}>
+            <GuidedText text={line} />
+          </p>
+        ))}
+    </div>
+  );
+}
+
 /* ============================================================================
- * Part 0: 4 段階プロトコルと失敗症状（図 0-1）＋ 2 つの独立した接続（図 0-2）
+ * Part 0: Week 4 往復図からの 2 接続拡張（図 0-1）＋ 4 段階プロトコルと症状（図 0-2）
  * ============================================================================ */
 export function Week5ConnectionMapViz() {
-  const stageMode = useState(0);
   const connMode = useState(0);
+  const stageMode = useState(0);
+
+  const cm = connMode[0];
+  const cmOk = cm === 0;
+  const cmEntryDeny = cm === 1;
 
   const st = stageMode[0];
   const stOk = st === 0;
@@ -112,615 +112,627 @@ export function Week5ConnectionMapViz() {
   const stRefused = st === 2;
   const stHttpDeny = st === 3;
 
-  const cm = connMode[0];
-  const cmOk = cm === 0;
-  const cmIngress = cm === 1;
-  const cmIam = cm === 2;
-  const cmEntryDeny = cmIngress || cmIam;
-  const cmFw = cm === 3;
-  const cmRefused = cm === 4;
-
   return (
     <div className="study-plots">
-      <p className="plot-intro">
-        まず、ブラウザや <code>curl</code> で 1 件の URL を叩いてから応答が返るまでに裏で動く 4 段階を押さえる。失敗時の症状（タイムアウト・接続拒否・HTTP 403/404）は、どの段まで到達して止まったかのサインになる。
-      </p>
+      <Intro>
+        {`第 1〜4 週の Cloud Storage や Firestore は Google の管理窓口へ HTTPS と IAM だけで届いたが、社内専用の仮想マシン（**検索 VM**：\`search-vm\`）を自作して置いた瞬間から「住所・経路・門番」というネットワークの仕組みが必要になる。この第 5 週は **Part 1（住所：VPC・CIDR）→ Part 2（経路と門番：ルート・ファイアウォール・IAP）→ Part 3（外向き出口：PGA・NAT）→ Part 4（Cloud Run との接続）** の順で組み立てていく。\nまず第 4 週の「利用者 ⇄ Google Frontend ⇄ Cloud Run」の往復図を出発点にする。利用者から検索 VM まで 1 本のパイプが貫通するのではなく、**2 つの独立した往復通信**が動く。入口側（接続①）の Google Frontend では **Ingress（Cloud Run の入口で許可する接続元経路の制限。Part 2 の VM 向けファイアウォールの Ingress とは別物）** と IAM を審査し、接続②が失敗すると利用者へは **\`502\` / \`504\`（中継先からの応答失敗・タイムアウト）** が返る。`}
+      </Intro>
+
       <Plot
-        question="失敗の症状ごとに、4 段階のどこまで進んだ？"
-        height={352}
+        question="2 つの往復のどこで止まると、ログと応答はどう変わる？"
+        height={292}
         controls={
           <Switch
-            label="失敗の症状を切替"
-            state={stageMode}
-            choices={['正常 (200)', 'タイムアウト', '接続拒否 (RST)', 'HTTP 403/404']}
-          />
-        }
-        description={
-          stOk
-            ? 'DNS、TCP接続、TLS暗号化、HTTP応答の4段階すべてが通過し200 OKが返る。'
-            : stTimeout
-              ? 'DNSは通過したがTCP接続で応答が返らずタイムアウト。TLSとHTTPには未到達。'
-              : stRefused
-                ? 'DNS通過後、宛先OSまで届いたがポート未待ち受け等で即座にTCP RST（接続拒否）。TLSとHTTPは未到達。'
-                : 'DNS、TCP、TLSはすべて通過し、HTTP層で403または404が返る。'
-        }
-        caption={
-          [
-            'DNS で名前を IP に引き、TCP で宛先ポートへ繋ぎ、TLS で暗号化してから、ようやく HTTP のやり取りが始まります。',
-            'TCP の応答自体が返らず待ち続ける状態です。経路（ルート）不在、外部 IP なし VM の NAT/PGA 不足、VPC FW の静かな破棄が最有力です。',
-            'パケットは宛先 VM の OS まで到達しています。指定ポートでプロセスが待ち受けていない（または 127.0.0.1 のみ受付・OS FW 拒否）ため即座に TCP RST が返ります。',
-            'HTTPS 通信で HTTP ステータスが 1 つでも返った時点で、DNS・TCP・TLS までは成功済みです。拒否しているのは到達先の入口（Ingress / IAM）やアプリ層です。',
-          ][st]
-        }
-      >
-        <Box x={18} y={12} w={304} h={52} label="1. DNS（名前解決）" detail="example.com → IPv4 番地" tone="green" />
-        <Arrow d="M170 64V94" tone="green" />
-
-        <Box
-          x={18}
-          y={94}
-          w={304}
-          h={58}
-          label={stTimeout ? '× 2. TCP：接続タイムアウト' : stRefused ? '× 2. TCP：接続拒否 (RST)' : '✓ 2. TCP 接続確立'}
-          detail={
-            stTimeout
-              ? 'ルート不在・NAT不足・FW破棄（無応答）'
-              : stRefused
-                ? 'OS到達済・ポート未待ち受け等で即時拒否'
-                : '送信元 IP:一時ポート → 宛先 IP:443 / 8080'
-          }
-          tone={stTimeout || stRefused ? 'bad' : 'green'}
-        />
-        {stTimeout || stRefused ? (
-          <UnreachedLine d="M170 152V182" />
-        ) : (
-          <Arrow d="M170 152V182" tone="green" />
-        )}
-
-        <Box
-          x={18}
-          y={182}
-          w={304}
-          h={52}
-          label={stTimeout || stRefused ? '3. TLS（未到達）' : '✓ 3. TLS（暗号化）'}
-          detail={stTimeout || stRefused ? 'TCP 未成立のため開始されない' : 'HTTPS 通信の暗号化ハンドシェイク'}
-          tone={stTimeout || stRefused ? 'muted' : 'green'}
-        />
-        {stTimeout || stRefused ? (
-          <UnreachedLine d="M170 234V264" />
-        ) : (
-          <Arrow d="M170 234V264" tone={stHttpDeny ? 'bad' : 'green'} />
-        )}
-
-        <Box
-          x={18}
-          y={264}
-          w={304}
-          h={62}
-          label={
-            stOk
-              ? '✓ 4. HTTP 200 OK'
-              : stHttpDeny
-                ? '× 4. HTTP 403 / 404 拒否'
-                : '4. HTTP（未到達）'
-          }
-          detail={
-            stOk
-              ? 'ヘッダー・本文の送受信が完了'
-              : stHttpDeny
-                ? '到達先の入口（Ingress・IAM）やアプリが拒否'
-                : '下位層で停止しリクエスト未送信'
-          }
-          tone={stOk ? 'green' : stHttpDeny ? 'bad' : 'muted'}
-        />
-      </Plot>
-
-      <p className="plot-intro">
-        次に Week 5 の全体図を見る。利用者が Cloud Run（<code>manual-api</code>）経由で VPC 内の検索 VM を呼ぶとき、動いているのは 1 本の直通パイプではなく <strong>2 つの独立した TCP 接続</strong> だ。入口で止まる場合と、VPC 内で止まる場合のログと応答の違いを比べる。
-      </p>
-      <Plot
-        question="接続①（入口）と接続②（VPC 内 VM）、どこで止まった？"
-        height={446}
-        controls={
-          <Switch
-            label="通信シナリオを切替"
+            label="検証する条件"
             state={connMode}
-            choices={['正常 (200)', 'Ingress 拒否', 'IAM 拒否', 'FW 遮断', '未待ち受け']}
+            choices={['両方とも正常', '入口で拒否', '検索 VM へ届かず']}
           />
         }
         description={
           cmOk
-            ? '接続1で利用者からGoogle Frontendを通過しCloud Runが起動。接続2でVPC送信用サブネットから検索VMのNIC FWと8080待ち受けを通過し200 OK。'
-            : cmIngress
-              ? '接続1のGoogle FrontendでIngress制御により404拒否。Cloud Runのstdoutは0件で接続2は発生しない。'
-              : cmIam
-                ? '接続1のIngressは通過したがIAM認証で403拒否。Cloud Runのstdoutは0件で接続2は発生しない。'
-                : cmFw
-                  ? '接続1は通過しCloud Runにstdout記録あり。接続2が検索VMのNIC FWで静かに破棄されタイムアウト、利用者へ502/504。'
-                  : '接続1もVPC FWも通過して検索VMのOSまで到達したが8080未待ち受けでTCP RST。Cloud RunのstdoutにConnection refusedが記録され利用者へ502。'
+            ? '接続①（利用者⇄Google Frontend⇄Cloud Run）と接続②（Cloud Run⇄検索VM）の2つの独立した往復が成立し、利用者に200 OKが返る。'
+            : cmEntryDeny
+              ? '接続①のGoogle Frontend（入口）でIAM拒否（403）またはIngress拒否（404）となり、Cloud Runのstdoutは0件、接続②も始まらない。'
+              : '接続①は通過してCloud Runが動きstdoutに記録が残るが、接続②（検索VMへの往復）が未到達となり、利用者へは入口経由で502/504が返る。'
         }
         caption={
-          [
-            '接続①（HTTPS）は Google Frontend で終端され、Cloud Run が専用サブネットから検索 VM（:8080）へ平文 HTTP の接続② を新しく開きます。',
-            'ingress=internal へ外部から当たると入口で 404 等になり、Cloud Run コンテナの stdout は 0 件です（接続① の DNS・TCP・TLS は成功済み）。',
-            'Ingress を通っても roles/run.invoker が足りないと入口で 403 になります。ここもコンテナ未到達のため stdout は 0 件です。',
-            '接続① は通ってアプリが動いています。検索 VM の VPC FW（NIC で評価）がパケットを破棄するため接続② がタイムアウトし、利用者へ 502/504 が返ります。IAM を増やしても直りません。',
-            'FW を通って検索 VM の OS まで届いたため、OS が即座に TCP RST（Connection refused）を返します。VPC FW ではなく VM のプロセス起動や 0.0.0.0:8080 バインドを確認します。',
-          ][cm]
+          <GuidedText
+            text={
+              cmOk
+                ? '縦の往復（接続①：入口プロキシ）と横の往復（接続②：社内ネットワーク）は別物です。Cloud Run が検索結果を受け取ってから、入口経由で利用者へ 200 を返します。'
+                : cmEntryDeny
+                  ? '接続①の入口で止まると（IAM 権限不足なら 403、Ingress 制限なら 404）コンテナは動かず stdout は 0 件です。社内ネットワークや検索 VM を調べても原因は見つかりません。'
+                  : 'stdout に記録がある時点で接続①（入口の Ingress・IAM）は通過済みです。失敗しているのは横方向の接続②なので、IAM を増やしても直りません。'
+            }
+          />
         }
       >
-        {/* 上半部：VPC の外（接続①） */}
-        <rect x={6} y={6} width={328} height={212} rx={10} fill="white" stroke="var(--figure-line)" />
-        <SubLabel x={16} y={24} align="start" tone="blue" bold size={11.5}>
-          VPC の外・接続①（HTTPS：VPC FW 対象外）
+        {/* Column labels */}
+        <SubLabel x={88} y={16} tone="ink" size={10.5} bold>
+          接続①（入口の往復）
+        </SubLabel>
+        <SubLabel x={228} y={178} tone={cmEntryDeny ? 'muted' : 'ink'} size={10.5} bold>
+          接続②（社内の往復）
         </SubLabel>
 
+        {/* User */}
         <Box
-          x={16}
-          y={34}
-          w={308}
-          h={40}
-          label="利用者（Browser / curl）"
-          detail={
-            cmOk
-              ? '受信：200 OK'
-              : cmIngress
-                ? '受信：404 等（Ingress 拒否）'
-                : cmIam
-                  ? '受信：403（IAM 拒否）'
-                  : cmFw
-                    ? '受信：502 / 504（下流タイムアウト）'
-                    : '受信：502（下流接続拒否）'
-          }
+          x={14}
+          y={24}
+          w={148}
+          h={46}
+          label="利用者"
+          detail={cmOk ? '✓ 受信：200 OK' : cmEntryDeny ? '× 受信：403 / 404' : '× 受信：502 / 504'}
           tone={cmOk ? 'green' : 'bad'}
         />
-        <BlueArrow d="M170 74V96" />
+
+        {/* User <-> GFE */}
+        <Arrow d="M72 70 V108" tone="ink" />
+        <Arrow d="M104 108 V70" tone={cmOk ? 'green' : 'bad'} dashed />
+        <SubLabel x={64} y={93} align="end" size={10} tone="muted">
+          依頼
+        </SubLabel>
+        <SubLabel x={112} y={93} align="start" size={10} tone={cmOk ? 'green' : 'bad'}>
+          応答
+        </SubLabel>
 
         {/* Google Frontend */}
-        <rect
-          x={16}
-          y={96}
-          width={308}
-          height={54}
-          rx={8}
-          fill="#eaf3f7"
-          stroke={cmEntryDeny ? 'var(--bad)' : '#1f5f7a'}
-          strokeWidth={1.3}
-        />
-        <SubLabel x={26} y={113} align="start" tone="blue" bold size={11}>
-          Google Frontend（入口プロキシ・TCP/TLS 終端）
-        </SubLabel>
-        <rect
-          x={22}
-          y={119}
-          width={136}
-          height={24}
-          rx={5}
-          fill={cmIngress ? '#ffebe4' : 'white'}
-          stroke={cmIngress ? 'var(--bad)' : 'var(--green)'}
-        />
-        <SubLabel x={90} y={135} tone={cmIngress ? 'bad' : 'green'} bold size={10.5}>
-          {cmIngress ? '× Ingress 拒否' : '✓ Ingress 通過'}
-        </SubLabel>
-        <SubLabel x={169} y={135} tone={cmIngress ? 'muted' : 'green'} bold size={12}>
-          →
-        </SubLabel>
-        <rect
-          x={180}
-          y={119}
-          width={138}
-          height={24}
-          rx={5}
-          fill={cmIam ? '#ffebe4' : cmIngress ? '#f4f6f5' : 'white'}
-          stroke={cmIam ? 'var(--bad)' : cmIngress ? 'var(--figure-line)' : 'var(--green)'}
-        />
-        <SubLabel x={249} y={135} tone={cmIam ? 'bad' : cmIngress ? 'muted' : 'green'} bold size={10.5}>
-          {cmIam ? '× IAM (403)' : cmIngress ? 'IAM 未到達' : '✓ IAM 通過'}
-        </SubLabel>
-
-        {cmEntryDeny ? <UnreachedLine d="M170 150V170" /> : <BlueArrow d="M170 150V170" />}
         <Box
-          x={16}
-          y={170}
-          w={308}
-          h={40}
-          label="Cloud Run（manual-api）"
-          detail={
-            cmEntryDeny
-              ? 'stdout: 0件（コンテナ未到達）'
-              : cmOk
-                ? 'stdout: 記録あり → 接続② 200 取得'
-                : cmFw
-                  ? 'stdout: 記録あり（接続② タイムアウト）'
-                  : 'stdout: 記録あり（Connection refused）'
-          }
-          tone={cmEntryDeny ? 'muted' : cmOk ? 'green' : 'ink'}
+          x={14}
+          y={108}
+          w={148}
+          h={48}
+          label="Google Frontend"
+          detail={cmEntryDeny ? '× Ingress / IAM 拒否' : '✓ Ingress・IAM 通過'}
+          tone={cmEntryDeny ? 'bad' : 'ink'}
         />
 
-        {/* 境界接続矢印：Cloud Run → VPC */}
-        {cmEntryDeny ? <UnreachedLine d="M170 210V248" /> : <Arrow d="M170 210V248" tone="green" />}
-        <SubLabel x={176} y={233} align="start" tone={cmEntryDeny ? 'muted' : 'green'} bold size={10}>
-          {cmEntryDeny ? '接続② 未発生' : '新 TCP 接続②（平文 HTTP）'}
-        </SubLabel>
+        {/* GFE <-> Cloud Run */}
+        {cmEntryDeny ? (
+          <UnreachedLine d="M88 156 V196" />
+        ) : (
+          <>
+            <Arrow d="M72 156 V196" tone="ink" />
+            <Arrow d="M104 196 V156" tone={cmOk ? 'green' : 'bad'} dashed />
+          </>
+        )}
 
-        {/* 下半部：VPC ネットワーク（接続②） */}
-        <rect
-          x={6}
-          y={248}
-          width={328}
-          height={190}
-          rx={10}
-          fill="#f4faf6"
-          stroke={cmEntryDeny ? 'var(--figure-line)' : 'var(--green)'}
-          strokeDasharray="5 4"
-        />
-        <SubLabel x={16} y={266} align="start" tone={cmEntryDeny ? 'muted' : 'green'} bold size={11.5}>
-          VPC ネットワーク・接続②（Direct VPC Egress）
-        </SubLabel>
-
+        {/* Cloud Run */}
         <Box
-          x={16}
-          y={274}
-          w={308}
-          h={38}
-          label="送信用サブネット（10.50.2.0/26）"
-          detail="一時 IP 10.50.2.12:51234 → 10.50.1.10:8080"
+          x={14}
+          y={196}
+          w={148}
+          h={56}
+          label="Cloud Run"
+          detail={cmEntryDeny ? 'stdout：0 件' : cmOk ? '✓ stdout：記録あり' : 'stdout：接続② 失敗'}
           tone={cmEntryDeny ? 'muted' : 'ink'}
         />
+
+        {/* Horizontal Connection 2: Cloud Run <-> Search VM */}
         {cmEntryDeny ? (
-          <UnreachedLine d="M170 312V334" />
+          <UnreachedLine d="M162 224 H214" />
+        ) : cmOk ? (
+          <>
+            <Arrow d="M162 214 H214" tone="ink" />
+            <Arrow d="M214 236 H162" tone="green" dashed />
+            <SubLabel x={188} y={208} size={9.5} tone="muted">
+              検索
+            </SubLabel>
+            <SubLabel x={188} y={248} size={9.5} tone="green">
+              結果
+            </SubLabel>
+          </>
         ) : (
-          <Arrow d="M170 312V334" tone={cmFw ? 'bad' : 'green'} />
+          <>
+            <Arrow d="M162 224 H214" tone="bad" />
+            <SubLabel x={188} y={216} size={9.5} tone="bad" bold>
+              × 遮断
+            </SubLabel>
+          </>
         )}
-        {cmFw && (
-          <SubLabel x={176} y={327} align="start" tone="bad" bold size={9.8}>
-            × VPC FW（VM NIC）で破棄
-          </SubLabel>
-        )}
 
-        {/* 検索 VM（VPC FW [NIC 評価] + OS 待ち受け） */}
-        <rect x={16} y={334} width={308} height={94} rx={8} fill="white" stroke={cmEntryDeny ? 'var(--figure-line)' : 'var(--ink)'} />
-        <SubLabel x={26} y={352} align="start" tone={cmEntryDeny ? 'muted' : 'ink'} bold size={11.5}>
-          検索 VM（10.50.1.10 ／ サブネット 10.50.1.0/26）
-        </SubLabel>
-
+        {/* Search VM */}
         <Box
-          x={24}
-          y={360}
-          w={136}
-          h={58}
-          label={cmFw ? '× VPC FW 破棄' : cmEntryDeny ? 'VPC FW（NIC）' : '✓ VPC FW 通過'}
-          detail={cmFw ? 'NIC で無応答破棄' : cmEntryDeny ? '未到達' : 'NIC で tcp:8080 許可'}
-          tone={cmFw ? 'bad' : cmEntryDeny ? 'muted' : 'green'}
-        />
-        {cmEntryDeny || cmFw ? (
-          <UnreachedLine d="M160 389H180" />
-        ) : (
-          <Arrow d="M160 389H180" tone={cmRefused ? 'bad' : 'green'} />
-        )}
-        <Box
-          x={180}
-          y={360}
-          w={136}
-          h={58}
-          label={cmRefused ? '× :8080 未待受' : cmOk ? '✓ OS :8080 応答' : 'OS :8080'}
-          detail={cmRefused ? '即座に TCP RST 返却' : cmOk ? '0.0.0.0:8080 で受付' : '未到達'}
-          tone={cmRefused ? 'bad' : cmOk ? 'green' : 'muted'}
-        />
-      </Plot>
-    </div>
-  );
-}
-
-/* ============================================================================
- * Part 1: 3 階層と自動 vs カスタム（図 1-1）＋ 予約 4 IP と CIDR 境界（図 1-2）
- * ============================================================================ */
-export function VpcSubnetCidrViz() {
-  const modeState = useState(0);
-  const cidrState = useState(0);
-
-  const isAuto = modeState[0] === 1;
-  const isEx1 = cidrState[0] === 0;
-
-  return (
-    <div className="study-plots">
-      <p className="plot-intro">
-        GCP の VPC はリージョンごとではなく <strong>グローバル</strong> な入れ物だ。サブネットはリージョン単位、VM はゾーン単位に属する。自動モードとカスタムモードで、将来のオンプレミス接続時に何が起きるかを比べる。
-      </p>
-      <Plot
-        question="東京と米国はどう繋がり、自動モードは何がぶつかる？"
-        height={356}
-        controls={
-          <Switch label="VPC モードを切替" state={modeState} choices={['カスタム（推奨）', '自動モード（衝突注意）']} />
-        }
-        description={
-          isAuto
-            ? '自動モードVPCは全リージョンへ10.128.0.0/9から自動割当するため、オンプレミス社内網10.128.0.0/16とIP範囲が衝突する。'
-            : 'カスタムモードVPCは重複しない10.10.x.xを計画割当。東京と米国サブネット間は自動サブネットルートでVPN不要の内部IP直接通信が可能（宛先NIC FW許可は必要）。'
-        }
-        caption={
-          isAuto
-            ? '自動モードは全リージョンへ 10.128.0.0/9 を自動生成するため、オンプレミス（10.128.0.0/16）や別 Auto VPC とアドレスが重複しやすく接続できなくなります。'
-            : '同一 VPC 内の東京と米国サブネットは、VPN なしで自動サブネットルートにより内部 IP のまま直接通信できます（ただしカスタム VPC では宛先 NIC FW の明示許可が必要）。'
-        }
-      >
-        {/* グローバル VPC 枠 */}
-        <rect
-          x={6}
-          y={8}
-          width={328}
-          height={246}
-          rx={10}
-          fill="#f4faf6"
-          stroke={isAuto ? 'var(--bad)' : 'var(--green)'}
-          strokeDasharray="5 4"
-        />
-        <SubLabel x={16} y={26} align="start" tone={isAuto ? 'bad' : 'green'} bold size={11.5}>
-          {isAuto ? 'グローバル VPC（自動モード：10.128.0.0/9）' : 'グローバル VPC（カスタムモード：計画設計）'}
-        </SubLabel>
-
-        {/* 東京リージョン（サブネットの中に VM を入れ子） */}
-        <rect x={16} y={35} width={308} height={92} rx={8} fill="white" stroke="var(--figure-line)" />
-        <SubLabel x={26} y={51} align="start" tone="ink" bold size={10.5}>
-          東京リージョン（asia-northeast1）
-        </SubLabel>
-        <rect
-          x={24}
-          y={57}
-          width={292}
-          height={62}
-          rx={7}
-          fill={isAuto ? '#f7faf8' : '#eaf7ef'}
-          stroke={isAuto ? 'var(--ink)' : 'var(--green)'}
-        />
-        <SubLabel x={34} y={73} align="start" tone={isAuto ? 'ink' : 'green'} bold size={10.5} mono>
-          {isAuto ? '東京サブネット 10.146.0.0/20（全ゾーン）' : '東京サブネット 10.10.0.0/24（全ゾーン）'}
-        </SubLabel>
-        <rect x={34} y={81} width={130} height={30} rx={5} fill="white" stroke="var(--figure-line)" />
-        <SubLabel x={99} y={100} tone="ink" bold size={10.5}>
-          VM-A（zone-a）
-        </SubLabel>
-        <rect x={174} y={81} width={132} height={30} rx={5} fill="white" stroke="var(--figure-line)" />
-        <SubLabel x={240} y={100} tone="ink" bold size={10.5}>
-          VM-B（zone-b）
-        </SubLabel>
-
-        {/* リージョン間双方向ルート */}
-        <BiArrow d="M90 129V155" tone="green" />
-        <SubLabel x={100} y={146} align="start" tone="green" bold size={10.5}>
-          自動ルート双方向（VPN 不要・FW 要許可）
-        </SubLabel>
-
-        {/* 米国リージョン（サブネットの中に VM を入れ子） */}
-        <rect x={16} y={157} width={308} height={88} rx={8} fill="white" stroke="var(--figure-line)" />
-        <SubLabel x={26} y={173} align="start" tone="ink" bold size={10.5}>
-          米国リージョン（us-central1）
-        </SubLabel>
-        <rect
-          x={24}
-          y={179}
-          width={292}
-          height={58}
-          rx={7}
-          fill={isAuto ? '#ffebe4' : '#eaf7ef'}
-          stroke={isAuto ? 'var(--bad)' : 'var(--green)'}
-        />
-        <SubLabel x={34} y={195} align="start" tone={isAuto ? 'bad' : 'green'} bold size={10.5} mono>
-          {isAuto ? '米国サブネット 10.128.0.0/20（自動割当）' : '米国サブネット 10.10.10.0/24'}
-        </SubLabel>
-        <rect x={34} y={202} width={272} height={27} rx={5} fill="white" stroke="var(--figure-line)" />
-        <SubLabel x={170} y={220} tone="ink" bold size={10.5}>
-          VM-US（ゾーナル・VPC FW 許可で内部 IP 到達）
-        </SubLabel>
-
-        {/* オンプレミス接続（将来予定のため常に点線・双方向） */}
-        <BiArrow d="M90 256V284" tone={isAuto ? 'bad' : 'green'} dashed />
-        <SubLabel x={100} y={274} align="start" tone={isAuto ? 'bad' : 'green'} bold size={10.8}>
-          {isAuto ? '× 10.128.0.0/20 と重複し接続不可' : '✓ 将来接続：IP 重複なく接続可'}
-        </SubLabel>
-
-        <Box
-          x={16}
-          y={286}
-          w={308}
+          x={214}
+          y={196}
+          w={114}
           h={56}
-          label="オンプレミス社内網（10.128.0.0/16）"
-          detail={isAuto ? '× 自動モードの米国帯と IP 衝突' : '✓ カスタム設計の 10.10.x.x と非重複'}
-          tone={isAuto ? 'bad' : 'green'}
+          label="検索 VM"
+          detail={cmEntryDeny ? '未到達' : cmOk ? '✓ 検索応答' : '× 未到達'}
+          tone={cmEntryDeny ? 'muted' : cmOk ? 'ink' : 'bad'}
         />
+
+        <SubLabel x={170} y={276} size={10.5} tone="muted">
+          Cloud Run は接続①では受信側、接続②では送信側へ立場が変わる
+        </SubLabel>
       </Plot>
 
-      <p className="plot-intro">
-        次はサブネットの IP 数と拡張の罠。GCP のプライマリ IPv4 範囲はどのサイズでも <strong>先頭 2 個・末尾 2 個（計 4 個）</strong> が予約される。さらに無停止拡張は「右が空いていれば伸びる」のではなく、2 進数の <strong>CIDR 境界</strong> に従う。
-      </p>
+      <Intro>
+        {`では、1 台のコンピューターが別のコンピューター上のアプリへ繋がるとき、裏では何が起きているのか。手元の PC で \`localhost:8000\` と \`localhost:8080\` を見分けるように、通信先は **IP アドレス（コンピューターの住所）** と **ポート番号（アプリごとの受付番号：HTTPS は \`443\`、検索アプリは \`8080\`、SSH は \`22\`）** の組で指定し、送信側も返事を受け取るための **一時ポート** を使う。\n通信データ（**パケット**）が相手の **OS（VM 内で動く基本ソフト）** やアプリへ届くまでは、**① DNS（電話帳）→ ② TCP（回線接続）→ ③ TLS（暗号化）→ ④ HTTP（会話）** の 4 段階が順に動く（HTTPS は HTTP の会話に TLS の暗号化を被せたもの）。社内専用ネットワーク（**VPC**、Part 1 で詳述）の **FW（ファイアウォール＝通信の門番）** や **ルート／NAT**（Part 2〜3）で静かに捨てられると「接続タイムアウト」、OS まで届いて待ち受けがないと **TCP RST（即座の拒否合図＝\`Connection refused\`）** が返る。`}
+      </Intro>
+
       <Plot
-        question="予約 4 IP はどこで、なぜ /25 へ拡張できない？"
-        height={354}
+        question="どの段階で止まると、どんな症状が見える？"
+        height={328}
         controls={
           <Switch
-            label="CIDR の例を切替"
-            state={cidrState}
-            choices={['例1：.0/24（/23 可）', '例2：.192/26（/25 不可）']}
+            label="止まる場所"
+            state={stageMode}
+            choices={['すべて通過', '経路・FW で破棄', 'ポート未待ち受け', '入口で権限不足']}
           />
         }
         description={
-          isEx1
-            ? '10.10.0.0/24は先頭.0と.1、末尾.254と.255が予約で利用可能252個。右隣10.10.1.0/24が空きなら10.10.0.0/23へ無停止拡張可能。'
-            : '10.10.1.192/26は先頭.192と.193、末尾.254と.255が予約で利用可能60個。これを含む/25は左側の10.10.1.128/25であり、使用中のサブネットAと衝突し拡張不可。'
+          stOk
+            ? 'DNS、TCP、TLS、HTTPの4段階がすべて通過し、200 OKが返る。'
+            : stTimeout
+              ? 'DNSは成功するが、TCPの段でパケットが破棄され無応答のまま接続タイムアウト。TLSとHTTPは未到達。'
+              : stRefused
+                ? 'DNS通過後、宛先OSまで届いたが指定ポートに待ち受けがなく、即座にTCP RSTで接続拒否。TLSとHTTPは未到達。'
+                : 'DNS、TCP、TLSまで成功したうえで、HTTPの段で入口プロキシやアプリから403または404が返る。'
         }
         caption={
-          isEx1
-            ? '先頭 2 個（.0 ネット・.1 GW）と末尾 2 個（.254 予約・.255 BC）が予約され利用可能は 252 個。右隣が空いていれば 10.10.0.0/23（利用可能 508 個）へ無停止拡張できます（縮小は不可）。'
-            : '予約 4 IP は .192 / .193 / .254 / .255（利用可能 60 個）。CIDR 境界上 .192/25 は存在せず、含む /25 は左側の .128/25 です。左隣が使用中なら拡張不可のため新サブネットへ移行します。'
+          <GuidedText
+            text={
+              stOk
+                ? '名前解決 → 回線接続 → 暗号化 → 会話の 4 段階がすべて通ると 200 OK が返ります。'
+                : stTimeout
+                  ? '途中でパケットが静かに捨てられると返事が来ず「接続タイムアウト」になります。ルート不足・NAT 不足・VPC ファイアウォール破棄が最有力です（OS 側 FW の無応答破棄でも同様）。'
+                  : stRefused
+                    ? '宛先コンピューターの OS までは届いたのに、指定ポートでアプリが待っていない（または OS 側が明示拒否した）ため即座に TCP RST（Connection refused）が返ります。'
+                    : 'HTTP 403 や 404 が返った時点で、DNS と TCP 接続までは Google Frontend へ届いています。調べるべきは VPC 内の経路や FW ではなく、入口の Ingress（接続元制限）・IAM やアプリです。'
+            }
+          />
         }
       >
-        {isEx1 ? (
-          <>
-            <SubLabel x={14} y={22} align="start" tone="ink" bold size={11.5}>
-              拡張の判定：アドレス空間の並び（左右に隣接）
-            </SubLabel>
+        {/* 1. DNS */}
+        <Box
+          x={26}
+          y={12}
+          w={288}
+          h={52}
+          label="1. DNS（名前解決）"
+          detail="✓ 名前 → IP アドレスへ変換"
+          tone="ink"
+        />
+        <Arrow d="M170 64 V92" tone={stTimeout || stRefused ? 'bad' : 'ink'} />
 
-            {/* 横並びアドレスバー */}
-            <rect x={14} y={30} width={152} height={46} rx={6} fill="#d1f4df" stroke="var(--green)" strokeWidth={1.5} />
-            <SubLabel x={90} y={49} tone="green" bold size={11} mono>
-              10.10.0.0/24
-            </SubLabel>
-            <SubLabel x={90} y={66} tone="ink" size={10}>
-              拡張対象（256 個）
-            </SubLabel>
+        {/* 2. TCP */}
+        <Box
+          x={26}
+          y={92}
+          w={288}
+          h={56}
+          label={stTimeout ? '2. TCP：接続タイムアウト' : stRefused ? '2. TCP：接続拒否（RST）' : '2. TCP（回線接続）'}
+          detail={
+            stTimeout
+              ? '× 無応答（経路不在・FW 破棄）'
+              : stRefused
+                ? '× OS 到達・ポート未待ち受け'
+                : '✓ 送信元 IP:一時ポート → 宛先 IP:ポート'
+          }
+          tone={stTimeout || stRefused ? 'bad' : 'ink'}
+        />
 
-            <rect
-              x={172}
-              y={30}
-              width={154}
-              height={46}
-              rx={6}
-              fill="#f7faf8"
-              stroke="var(--figure-line)"
-              strokeDasharray="5 4"
-            />
-            <SubLabel x={249} y={49} tone="muted" bold size={11} mono>
-              10.10.1.0/24
-            </SubLabel>
-            <SubLabel x={249} y={66} tone="green" size={10}>
-              右隣（未使用・空き）
-            </SubLabel>
-
-            {/* 下ブラケット → 結論へ直結 */}
-            <path d="M14 80V88H326V80" stroke="var(--green)" strokeWidth="1.5" fill="none" />
-            <SubLabel x={170} y={104} tone="green" bold size={10.5}>
-              ✓ /23 は第 3 オクテット偶数開始 → 結合可
-            </SubLabel>
-            <Arrow d="M170 110V132" tone="green" />
-            <Box
-              x={14}
-              y={132}
-              w={312}
-              h={60}
-              label="✓ 10.10.0.0/23 へ無停止拡張可"
-              detail="総数 512・利用可能 508（縮小・変更は不可）"
-              tone="green"
-            />
-
-            {/* 別枠：予約 4 IP 内訳 */}
-            <rect x={14} y={208} width={312} height={108} rx={8} fill="white" stroke="var(--figure-line)" />
-            <SubLabel x={24} y={228} align="start" tone="green" bold size={11}>
-              参考：対象 .0/24 の予約 4 IP（利用可能 252）
-            </SubLabel>
-            <rect x={24} y={238} width={52} height={58} rx={6} fill="#ffebe4" stroke="var(--bad)" />
-            <SubLabel x={50} y={261} tone="bad" bold size={10.5} mono>.0 / .1</SubLabel>
-            <SubLabel x={50} y={280} tone="ink" size={9.5}>先頭2予約</SubLabel>
-
-            <rect x={80} y={238} width={180} height={58} rx={6} fill="#d1f4df" stroke="var(--green)" strokeWidth={1.4} />
-            <Mark x={170} y={261} tone="green">利用可能 252 個</Mark>
-            <SubLabel x={170} y={281} tone="ink" size={10.5} mono>10.10.0.2 〜 .253</SubLabel>
-
-            <rect x={264} y={238} width={52} height={58} rx={6} fill="#ffebe4" stroke="var(--bad)" />
-            <SubLabel x={290} y={261} tone="bad" bold size={9} mono>.254/.255</SubLabel>
-            <SubLabel x={290} y={280} tone="ink" size={9.2}>末尾2予約</SubLabel>
-
-            <SubLabel x={170} y={338} tone="muted" size={10.5}>
-              ※ セカンダリ IPv4 範囲には先頭 2・末尾 2 の 4 予約なし
-            </SubLabel>
-          </>
+        {stTimeout || stRefused ? (
+          <UnreachedLine d="M170 148 V176" />
         ) : (
-          <>
-            <SubLabel x={14} y={22} align="start" tone="ink" bold size={11.5}>
-              拡張の判定：左から順にアドレス番号が増える
-            </SubLabel>
-
-            {/* 横並びアドレスバー：左隣 A | 対象 B | 右隣空き */}
-            <rect x={14} y={30} width={126} height={46} rx={6} fill="#ffebe4" stroke="var(--bad)" strokeWidth={1.4} />
-            <SubLabel x={77} y={48} tone="bad" bold size={10.5}>
-              左隣 A（使用中）
-            </SubLabel>
-            <SubLabel x={77} y={65} tone="ink" size={10} mono>
-              .128〜.191 /26
-            </SubLabel>
-
-            <rect x={144} y={30} width={126} height={46} rx={6} fill="#eaf3f7" stroke="#1f5f7a" strokeWidth={1.5} />
-            <SubLabel x={207} y={48} tone="blue" bold size={10.5}>
-              対象 B（拡張希望）
-            </SubLabel>
-            <SubLabel x={207} y={65} tone="ink" size={10} mono>
-              .192〜.255 /26
-            </SubLabel>
-
-            <rect
-              x={274}
-              y={30}
-              width={52}
-              height={46}
-              rx={6}
-              fill="#f7faf8"
-              stroke="var(--figure-line)"
-              strokeDasharray="4 3"
-            />
-            <SubLabel x={300} y={48} tone="muted" bold size={10}>
-              右隣
-            </SubLabel>
-            <SubLabel x={300} y={65} tone="muted" size={9.5}>
-              空き
-            </SubLabel>
-
-            {/* A+B を括る赤ブラケット → 結論へ直結 */}
-            <path d="M14 80V88H270V80" stroke="var(--bad)" strokeWidth="1.6" fill="none" />
-            <SubLabel x={170} y={104} tone="bad" bold size={10.2}>
-              × /25 は 128 の倍数開始 → .128/25（A と衝突！）
-            </SubLabel>
-            <Arrow d="M170 110V132" tone="bad" />
-            <Box
-              x={14}
-              y={132}
-              w={312}
-              h={60}
-              label="× /25 拡張不可（右が空きでも不可）"
-              detail="空き領域へ新規の /25・/24 サブネットを作成して移行"
-              tone="bad"
-            />
-
-            {/* 別枠：対象 B の予約 4 IP 内訳 */}
-            <rect x={14} y={208} width={312} height={108} rx={8} fill="white" stroke="var(--figure-line)" />
-            <SubLabel x={24} y={228} align="start" tone="blue" bold size={11}>
-              参考：対象 B（.192/26）の予約 4 IP（利用可能 60）
-            </SubLabel>
-            <rect x={24} y={238} width={56} height={58} rx={6} fill="#ffebe4" stroke="var(--bad)" />
-            <SubLabel x={52} y={261} tone="bad" bold size={9} mono>.192/.193</SubLabel>
-            <SubLabel x={52} y={280} tone="ink" size={9.2}>先頭2予約</SubLabel>
-
-            <rect x={84} y={238} width={172} height={58} rx={6} fill="#eaf3f7" stroke="#1f5f7a" strokeWidth={1.4} />
-            <SubLabel x={170} y={262} tone="blue" bold size={12.5}>利用可能 60 個</SubLabel>
-            <SubLabel x={170} y={281} tone="ink" size={10.5} mono>.194 〜 .253</SubLabel>
-
-            <rect x={260} y={238} width={56} height={58} rx={6} fill="#ffebe4" stroke="var(--bad)" />
-            <SubLabel x={288} y={261} tone="bad" bold size={9} mono>.254/.255</SubLabel>
-            <SubLabel x={288} y={280} tone="ink" size={9.2}>末尾2予約</SubLabel>
-
-            <SubLabel x={170} y={338} tone="muted" size={10.5}>
-              ※ セカンダリ IPv4 範囲には先頭 2・末尾 2 の 4 予約なし
-            </SubLabel>
-          </>
+          <Arrow d="M170 148 V176" tone="ink" />
         )}
+
+        {/* 3. TLS */}
+        <Box
+          x={26}
+          y={176}
+          w={288}
+          h={52}
+          label={stTimeout || stRefused ? '3. TLS（未到達）' : '3. TLS（暗号化）'}
+          detail={stTimeout || stRefused ? '下位層で停止' : '✓ HTTPS の暗号化を確立'}
+          tone={stTimeout || stRefused ? 'muted' : 'ink'}
+        />
+
+        {stTimeout || stRefused ? (
+          <UnreachedLine d="M170 228 V256" />
+        ) : (
+          <Arrow d="M170 228 V256" tone={stHttpDeny ? 'bad' : 'ink'} />
+        )}
+
+        {/* 4. HTTP */}
+        <Box
+          x={26}
+          y={256}
+          w={288}
+          h={56}
+          label={
+            stOk
+              ? '4. HTTP（会話）'
+              : stHttpDeny
+                ? '4. HTTP（会話）'
+                : '4. HTTP（未到達）'
+          }
+          detail={
+            stOk
+              ? '✓ 200 OK（リクエスト到達・正常応答）'
+              : stHttpDeny
+                ? '× 403 / 404（回線成立・入口かアプリで拒否）'
+                : 'リクエスト未送信'
+          }
+          tone={stOk ? 'green' : stHttpDeny ? 'bad' : 'muted'}
+        />
       </Plot>
     </div>
   );
 }
 
 /* ============================================================================
- * Part 2: ルート最長一致（図 2-1）＋ NIC 分散 FW（図 2-2）＋ IAP 4 関所（図 2-3）
+ * Part 1: グローバル VPC（図 1-1）＋ CIDR 2 分割数直線（図 1-2）＋ 予約 4 IP と境界拡張（図 1-3）
+ * ============================================================================ */
+export function VpcSubnetCidrViz() {
+  const mode = useState(0);
+  const splitMode = useState(2);
+  const expandMode = useState(0);
+
+  const isAuto = mode[0] === 1;
+  const sp = splitMode[0];
+  const isEx2 = expandMode[0] === 1;
+
+  return (
+    <div className="study-plots">
+      <Intro>
+        {`検索 VM をインターネットに公開せず社内専用で置くための敷地が **VPC（仮想ネットワーク）**、その中にリージョン単位で切る住所区画が **サブネット** だ（1 つのサブネットはリージョン内のすべての **ゾーン＝物理データセンター単位** にまたがる）。GCP の VPC は **グローバル** な入れ物なので、同じ VPC 内の東京と米国のサブネット同士は **VPN（拠点間を暗号化して繋ぐ専用回線）** なしで直接つながる（ただし宛先 VM 側のファイアウォール許可は必要）。\nここで気をつけたいのが住所の重複だ。住所範囲の後ろに付く \`/数字\` は **数字が小さいほど広い範囲** を表す（詳しい 2 分割の仕組みは次の図 1-2 で見る）。全リージョンへ広い \`10.128.0.0/9\` を自動割当する **自動モード** は既存の **オンプレミス（自社データセンター）** の \`10.128.0.0/16\` を丸ごと含んで衝突しやすいため、計画設計する本番環境では **カスタムモード** が推奨される。`}
+      </Intro>
+
+      <Plot
+        question="自動モードとカスタムモードで、社内網と繋ぐとき何が起きる？"
+        height={306}
+        controls={<Switch label="VPC モード" state={mode} choices={['カスタムモード', '自動モード']} />}
+        description={
+          isAuto
+            ? '自動モードVPCは全リージョンに10.128.0.0/9から自動割当するため、オンプレミス社内網10.128.0.0/16とアドレス範囲が衝突する。'
+            : 'カスタムモードVPCは東京10.10.0.0/24と米国10.10.10.0/24を計画配置し、リージョン間は自動ルートでVPN不要、オンプレミス10.128.0.0/16とも非重複で接続できる。'
+        }
+        caption={
+          <GuidedText
+            text={
+              isAuto
+                ? '自動モードは全リージョンへ 10.128.0.0/9 を自動生成します。オンプレミス社内網（10.128.0.0/16）と番地が重なるため接続時に衝突します。'
+                : '同じグローバル VPC の東京と米国は自動サブネットルートで直接届きます（宛先 FW の許可は必要）。10.10.x.x で計画しておけばオンプレミスとも衝突しません。'
+            }
+          />
+        }
+      >
+        {/* Global VPC crisp dashed boundary */}
+        <rect
+          x={10}
+          y={10}
+          width={320}
+          height={186}
+          rx={12}
+          fill="#fbfdfb"
+          stroke={isAuto ? 'var(--bad)' : '#8c9d95'}
+          strokeWidth={1.4}
+          strokeDasharray="5 4"
+        />
+        <SubLabel x={24} y={29} align="start" size={11} bold tone={isAuto ? 'bad' : 'ink'}>
+          {isAuto ? 'VPC（グローバル・自動モード）' : 'VPC（グローバル・カスタムモード）'}
+        </SubLabel>
+
+        {/* Tokyo & US Subnets */}
+        <Box
+          x={20}
+          y={46}
+          w={130}
+          h={58}
+          label="東京サブネット"
+          detail={isAuto ? '10.128.0.0/20' : '10.10.0.0/24'}
+          tone={isAuto ? 'bad' : 'ink'}
+        />
+        <Box
+          x={190}
+          y={46}
+          w={130}
+          h={58}
+          label="米国サブネット"
+          detail={isAuto ? '10.146.0.0/20' : '10.10.10.0/24'}
+          tone="ink"
+        />
+
+        {/* Inter-region automatic route */}
+        <BiArrow d="M150 75 H190" tone="green" />
+        <SubLabel x={170} y={128} size={10.5} tone="green" bold>
+          リージョン間：自動ルートで直接通信（VPN 不要）
+        </SubLabel>
+        <SubLabel x={170} y={145} size={10} tone="muted">
+          各サブネットはリージョン内の全ゾーンにまたがる
+        </SubLabel>
+        <SubLabel x={170} y={162} size={10} tone="muted">
+          ※ カスタム VPC では宛先 VM の FW 許可が必要
+        </SubLabel>
+
+        {/* Future On-prem link */}
+        {isAuto ? (
+          <>
+            <Arrow d="M90 196 V232" tone="bad" />
+            <SubLabel x={102} y={219} align="start" size={10.5} bold tone="bad">
+              × 10.128.0.0/9 が重複
+            </SubLabel>
+          </>
+        ) : (
+          <>
+            <BiArrow d="M170 196 V232" tone="green" dashed />
+            <SubLabel x={182} y={219} align="start" size={10} bold tone="green">
+              ✓ 非重複（将来接続可）
+            </SubLabel>
+          </>
+        )}
+
+        <Box
+          x={40}
+          y={232}
+          w={260}
+          h={54}
+          label="オンプレミス社内網"
+          detail="10.128.0.0/16"
+          tone={isAuto ? 'bad' : 'ink'}
+        />
+      </Plot>
+
+      <Intro>
+        {`VPC の中で使う \`10.x.x.x\` などは **プライベート IP（社内専用の内線住所）** といい、インターネット上の公開住所である **パブリック IP** とは区別される。IPv4 はドットで区切った 4 つの数値（**オクテット**：各 8 ビット \`0〜255\`）＝計 32 ビットで、後ろに付く **\`/N\`（CIDR 表記）** は「先頭 N ビットを固定し、残り \`32 - N\` ビットを区画内で配る」という意味だ。\n固定するビットを 1 つ増やすたびに、1 区画の広さはちょうど **半分** になる。下の数直線で見ると、\`/25\` の開始番地が \`.0\` と \`.128\` の 2 通りしか存在しない理由が一目で分かる。`}
+      </Intro>
+
+      <Plot
+        question="/24 を 1 ビットずつ区切ると、アドレス範囲はどう割れる？"
+        height={246}
+        controls={
+          <Switch
+            label="区切るサイズ"
+            state={splitMode}
+            choices={['/24（256 個）', '/25（128 個×2）', '/26（64 個×4）']}
+          />
+        }
+        description={
+          sp === 0
+            ? '10.50.1.0/24は.0から.255まで256個の1区画。'
+            : sp === 1
+              ? '/25は1ビット増やして半分に分割され、.0〜.127と.128〜.255の128個×2区画になる。'
+              : '/26はさらに半分に分割され、.0〜.63、.64〜.127、.128〜.191、.192〜.255の64個×4区画になる。'
+        }
+        caption={
+          <GuidedText
+            text={
+              sp === 0
+                ? '上位 24 ビット（10.50.1 まで）を固定し、最後の 8 ビット（2⁸＝256 個）を使う区画です。'
+                : sp === 1
+                  ? '固定を 1 ビット増やすと半分に分かれます。開始番地は 128 の倍数（.0 か .128）に固定されるため、.64/25 や .192/25 という区画は存在しません。'
+                  : 'さらに 1 ビット増やすと 64 個×4 区画になります。例えば検索 VM の 10.50.1.10 は一番左の .0〜.63（/26）に含まれます。'
+            }
+          />
+        }
+      >
+        <SubLabel x={170} y={20} size={11} bold tone="ink" mono>
+          10.50.1.0 〜 10.50.1.255 の 2 分割構造
+        </SubLabel>
+
+        {/* Aligned scale ticks */}
+        <SubLabel x={16} y={38} align="start" size={9.5} tone="muted" mono>.0</SubLabel>
+        <SubLabel x={94} y={38} align="middle" size={9.5} tone="muted" mono>.64</SubLabel>
+        <SubLabel x={170} y={38} align="middle" size={9.5} tone="muted" mono>.128</SubLabel>
+        <SubLabel x={248} y={38} align="middle" size={9.5} tone="muted" mono>.192</SubLabel>
+        <SubLabel x={324} y={38} align="end" size={9.5} tone="muted" mono>.255</SubLabel>
+
+        {/* Row 1: /24 */}
+        <rect
+          x={16}
+          y={46}
+          width={308}
+          height={42}
+          rx={7}
+          fill={sp === 0 ? '#d1f4df' : 'white'}
+          stroke={sp === 0 ? 'var(--green)' : '#8c9d95'}
+          strokeWidth={sp === 0 ? 1.8 : 1.2}
+        />
+        <SubLabel x={170} y={64} size={12} bold tone={sp === 0 ? 'green' : 'ink'} mono>
+          /24（256 個）
+        </SubLabel>
+        <SubLabel x={170} y={80} size={10} tone={sp === 0 ? 'green' : 'muted'} mono>
+          .0 〜 .255
+        </SubLabel>
+
+        {/* Row 2: /25 x 2 */}
+        {[
+          [16, '.0 〜 .127'],
+          [172, '.128 〜 .255'],
+        ].map(([rx, txt]) => (
+          <g key={txt as string}>
+            <rect
+              x={rx as number}
+              y={104}
+              width={152}
+              height={44}
+              rx={7}
+              fill={sp === 1 ? '#d1f4df' : 'white'}
+              stroke={sp === 1 ? 'var(--green)' : '#8c9d95'}
+              strokeWidth={sp === 1 ? 1.8 : 1.2}
+            />
+            <SubLabel x={(rx as number) + 76} y={122} size={11.5} bold tone={sp === 1 ? 'green' : 'ink'} mono>
+              /25（128 個）
+            </SubLabel>
+            <SubLabel x={(rx as number) + 76} y={138} size={9.5} tone={sp === 1 ? 'green' : 'muted'} mono>
+              {txt}
+            </SubLabel>
+          </g>
+        ))}
+
+        {/* Row 3: /26 x 4 */}
+        {[
+          [16, '.0〜.63'],
+          [94, '.64〜.127'],
+          [172, '.128〜.191'],
+          [250, '.192〜.255'],
+        ].map(([rx, txt], idx) => {
+          const isTarget = sp === 2 && idx === 0;
+          return (
+            <g key={txt as string}>
+              <rect
+                x={rx as number}
+                y={164}
+                width={74}
+                height={46}
+                rx={7}
+                fill={isTarget ? '#d1f4df' : 'white'}
+                stroke={isTarget ? 'var(--green)' : sp === 2 ? 'var(--ink)' : '#8c9d95'}
+                strokeWidth={isTarget ? 1.8 : 1.2}
+              />
+              <SubLabel x={(rx as number) + 37} y={182} size={10.5} bold tone={isTarget ? 'green' : 'ink'} mono>
+                /26 (64)
+              </SubLabel>
+              <SubLabel x={(rx as number) + 37} y={199} size={8.8} tone={isTarget ? 'green' : 'muted'} mono>
+                {txt}
+              </SubLabel>
+              {isTarget && (
+                <SubLabel x={(rx as number) + 37} y={228} size={9.5} bold tone="green" mono>
+                  ↑ .10 はここ
+                </SubLabel>
+              )}
+            </g>
+          );
+        })}
+
+        {sp === 2 ? (
+          <SubLabel x={212} y={228} size={9.5} tone="muted">
+            各 /26 は 64 個ずつ（4 等分）
+          </SubLabel>
+        ) : (
+          <SubLabel x={170} y={228} size={10} tone="muted">
+            1 ビット増やすごとに幅は半分になり、境界の位置は固定される
+          </SubLabel>
+        )}
+      </Plot>
+
+      <Intro>
+        {`この 2 分割の仕組みを頭に入れたうえで、GCP サブネットの 2 つの実務ルールを見る。1 つ目は、サブネットの主範囲（**プライマリ IPv4 範囲**）ではサイズを問わず **先頭 2 個（ネットワーク・デフォルトゲートウェイ）と末尾 2 個（Google 将来予約・ブロードキャスト）の計 4 個が予約される** こと（GKE 等で追加する **セカンダリ範囲** にはない）。2 つ目は、無停止で広げる操作（拡張）はさきほどの 2 分割境界へ揃うため、**右隣が空いていても左隣と合体して衝突する場合がある** ことだ（縮小は不可）。`}
+      </Intro>
+
+      <Plot
+        question="サブネットを 1 段階広げると、どちらの隣と合体する？"
+        height={296}
+        controls={
+          <Switch
+            label="拡張を試す対象"
+            state={expandMode}
+            choices={['10.10.0.0/24 → /23', '10.10.1.192/26 → /25']}
+          />
+        }
+        description={
+          isEx2
+            ? '対象B（.192〜.255/26）を/25へ広げると2分割境界に従い左隣のA（.128〜.191/26、使用中）と合体して衝突するため拡張不可。先頭2個(.192/.193)と末尾2個(.254/.255)が予約され利用可能は60個。'
+            : '対象（10.10.0.0/24）を/23へ広げると2分割境界（第3オクテット偶数）に従い右隣の空き（10.10.1.0/24）を取り込んで10.10.0.0/23へ無停止拡張できる。先頭2個(.0/.1)と末尾2個(.254/.255)が予約され利用可能は252個。'
+        }
+        caption={
+          <GuidedText
+            text={
+              isEx2
+                ? '予約 4 IP は .192・.193・.254・.255（利用可能 60 個）。.192/26 を含む /25 は左側の .128/25 なので使用中 A と衝突します。空き領域へ新規サブネットを作って移行します。'
+                : '予約 4 IP は .0・.1・.254・.255（利用可能 252 個）。第 3 オクテットが偶数の .0/24 は 2 分割境界上、右側の空き .1/24 と組んで .0/23 へそのまま拡張できます。'
+            }
+          />
+        }
+      >
+        <SubLabel x={170} y={18} size={10.5} bold tone="ink">
+          隣接アドレス空間の並び（左 → 右へ増加）
+        </SubLabel>
+
+        {isEx2 ? (
+          <>
+            <Box x={14} y={28} w={116} h={46} label="左隣 A" detail="使用中 .128〜.191" tone="bad" />
+            <Box x={136} y={28} w={118} h={46} label="対象 B" detail=".192〜.255 /26" tone="ink" />
+            <Box x={260} y={28} w={66} h={46} label="右隣" detail="空き" tone="muted" />
+            {/* Left-span bracket showing collision */}
+            <path d="M18 82 V90 H250 V82" fill="none" stroke="var(--bad)" strokeWidth={1.8} />
+            <SubLabel x={134} y={107} size={10.5} bold tone="bad">
+              × B を含む /25 ＝ .128/25（左の A と衝突）
+            </SubLabel>
+          </>
+        ) : (
+          <>
+            <Box x={14} y={28} w={146} h={46} label="対象 .0/24" detail="10.10.0.0/24 使用中" tone="ink" />
+            <Box x={166} y={28} w={160} h={46} label="右隣 .1/24" detail="10.10.1.0/24 空き" tone="muted" />
+            {/* Right-span bracket showing valid expansion */}
+            <path d="M18 82 V90 H322 V82" fill="none" stroke="var(--green)" strokeWidth={1.8} />
+            <SubLabel x={170} y={107} size={10.5} bold tone="green">
+              ✓ 偶数 .0/24 なので右隣 .1/24 と合体可
+            </SubLabel>
+          </>
+        )}
+
+        {/* Visual connector to breakdown */}
+        <line x1={170} y1={115} x2={170} y2={127} stroke="#8c9d95" strokeWidth={1.2} strokeDasharray="2 2" />
+
+        {/* Reservation breakdown */}
+        <SubLabel x={170} y={140} size={10.5} bold tone="ink">
+          {isEx2 ? '対象 B（.192/26）の内訳（予約 4 IP）' : '対象（.0/24）の内訳（予約 4 IP）'}
+        </SubLabel>
+
+        <rect x={14} y={150} width={72} height={50} rx={7} fill="#f7faf8" stroke="#8c9d95" strokeWidth={1.2} />
+        <SubLabel x={50} y={171} size={9.5} bold tone="ink" mono>
+          {isEx2 ? '.192 / .193' : '.0 / .1'}
+        </SubLabel>
+        <SubLabel x={50} y={187} size={9} tone="muted">
+          先頭 2 予約
+        </SubLabel>
+
+        <Box
+          x={92}
+          y={150}
+          w={156}
+          h={50}
+          label={isEx2 ? '利用可能 60 個' : '利用可能 252 個'}
+          detail={isEx2 ? '.194 〜 .253' : '.2 〜 .253'}
+          tone="ink"
+        />
+
+        <rect x={254} y={150} width={72} height={50} rx={7} fill="#f7faf8" stroke="#8c9d95" strokeWidth={1.2} />
+        <SubLabel x={290} y={171} size={9.5} bold tone="ink" mono>
+          .254 / .255
+        </SubLabel>
+        <SubLabel x={290} y={187} size={9} tone="muted">
+          末尾 2 予約
+        </SubLabel>
+
+        {/* Verdict */}
+        <Box
+          x={14}
+          y={224}
+          w={312}
+          h={52}
+          label={isEx2 ? '× /25 へ拡張不可（新サブネットへ移行）' : '✓ 10.10.0.0/23 へ無停止拡張可'}
+          detail={
+            isEx2
+              ? '境界上 .192/25 は存在せず左と衝突（縮小不可）'
+              : '縮小は不可 ／ 予約 4 IP はプライマリ範囲のみ'
+          }
+          tone={isEx2 ? 'bad' : 'green'}
+        />
+      </Plot>
+    </div>
+  );
+}
+
+/* ============================================================================
+ * Part 2: ルート最長一致（図 2-1）＋ NIC 分散ステートフル FW（図 2-2）＋ IAP 4 関所（図 2-3）
  * ============================================================================ */
 export function RouteFirewallStatefulViz() {
-  const routeState = useState(0);
-  const fwState = useState(0);
-  const iapState = useState(0);
+  const routeMode = useState(0);
+  const fwMode = useState(0);
+  const iapMode = useState(0);
 
-  const isNarrow = routeState[0] === 0;
-  const fw = fwState[0];
-  const fwTie = fw === 0;
-  const fwReply = fw === 1;
-  const fwRevNew = fw === 2;
+  const isNarrow = routeMode[0] === 0;
+  const fw = fwMode[0];
+  const fwTieDeny = fw === 0;
+  const fwAllow = fw === 1;
+  const fwReverse = fw === 2;
 
-  const iap = iapState[0];
+  const iap = iapMode[0];
   const iapOk = iap === 0;
   const iapNoIam = iap === 1;
   const iapNoFw = iap === 2;
@@ -728,337 +740,365 @@ export function RouteFirewallStatefulViz() {
 
   return (
     <div className="study-plots">
-      <p className="plot-intro">
-        ルート選択（道案内）とファイアウォール（門番）は判定ルールがまったく別物だ。まずルーティングから。同じ宛先に複数の同種カスタム静的ルートが一致したとき、優先度番号より先に <strong>最長プレフィックス一致（より狭い範囲）</strong> が勝つ。
-      </p>
+      <Intro>
+        {`住所が決まったら、次は「パケットをどの道へ送るか（**ルート**）」と「通してよいか（**VPC ファイアウォール**）」を区別する。この 2 つは判定ルールがまったく別物だ。\nまず **ルート** は郵便局の仕分けと同じ。「東京都全域 → A 便」と「東京都港区 → B 便」の両方に一致するとき、優先度番号より先に **より狭い範囲（最長プレフィックス一致）** が選ばれる。`}
+      </Intro>
+
       <Plot
-        question="広い /16（優先度 100）と狭い /24（優先度 500）、どちらへ進む？"
-        height={332}
+        question="広い /16（優先度 100・高）と狭い /24（優先度 500・低）、どちらへ進む？"
+        height={284}
         controls={
-          <Switch label="宛先 IP を切替" state={routeState} choices={['192.168.10.25（両一致）', '192.168.20.25（/16 のみ）']} />
+          <Switch
+            label="宛先 IP アドレス"
+            state={routeMode}
+            choices={['192.168.10.25', '192.168.20.25']}
+          />
         }
         description={
           isNarrow
-            ? '192.168.10.25は広い192.168.0.0/16（優先度100）と狭い192.168.10.0/24（優先度500）の両方に含まれ、最長一致で狭い/24の転送先Bへ進む。'
-            : '192.168.20.25は/24の範囲外であり、広い192.168.0.0/16のみに一致して転送先Aへ進む。'
+            ? '宛先192.168.10.25は広い/16（優先度100・高）と狭い/24（優先度500・低）の両方に含まれるが、最長プレフィックス一致により狭い/24が勝ち転送先Bへ送られる。'
+            : '宛先192.168.20.25は/24に含まれず/16のみ一致するため、転送先Aへ送られる。'
         }
         caption={
-          isNarrow
-            ? '192.168.10.25 は /16 と /24 の両方に含まれます。優先度番号は /16（100）の方が小さくても、より狭い /24（最長一致）が優先されて転送先 B が選ばれます。'
-            : '192.168.20.25 は /24 の外側なので、広い /16 だけに一致して転送先 A へ進みます。なお既存サブネットと完全一致または内側に収まる静的ルートは作成できず、サブネットルートが優先されます。'
+          <GuidedText
+            text={
+              isNarrow
+                ? '優先度は番号が小さい方が高い（100 ＞ 500）ですが、ルートではそれより先に「より狭い範囲（最長プレフィックス一致）」が勝ちます。優先度番号で比べるのは同じ広さのときだけです。'
+                : '192.168.20.25 は狭い /24 の外にあるため、広い /16（ルート X）だけが一致して転送先 A へ進みます。'
+            }
+          />
         }
       >
-        {/* 外枠：/16 */}
+        <SubLabel x={170} y={16} size={10} bold tone="muted">
+          優先度は番号が小さいほど高い（100 の方が 500 より高優先）
+        </SubLabel>
+
+        {/* Outer /16 */}
         <rect
-          x={12}
-          y={10}
-          width={316}
-          height={186}
+          x={14}
+          y={26}
+          width={312}
+          height={142}
           rx={10}
-          fill="#eaf3f7"
-          stroke="#1f5f7a"
-          strokeWidth={isNarrow ? 1.4 : 2.2}
+          fill={!isNarrow ? '#edf8f1' : 'white'}
+          stroke={!isNarrow ? 'var(--green)' : 'var(--ink)'}
+          strokeWidth={!isNarrow ? 1.8 : 1.2}
         />
-        <SubLabel x={22} y={30} align="start" tone="blue" bold size={11.5} mono>
-          ルート X：192.168.0.0/16（広い：65,536 個）
-        </SubLabel>
-        <SubLabel x={22} y={48} align="start" tone="ink" size={11}>
-          優先度 100（高優先・番号小）→ 転送先 A
+        <SubLabel x={24} y={46} align="start" size={10.5} bold tone={!isNarrow ? 'green' : 'ink'} mono>
+          ルート X：192.168.0.0/16 (優先度 100・高)
         </SubLabel>
 
-        {/* 内枠：/24 */}
+        {/* Inner /24 */}
         <rect
-          x={26}
-          y={62}
-          width={288}
-          height={86}
+          x={28}
+          y={60}
+          width={284}
+          height={64}
           rx={8}
-          fill="#d1f4df"
-          stroke="var(--green)"
-          strokeWidth={isNarrow ? 2.2 : 1.3}
+          fill={isNarrow ? '#d1f4df' : '#f7faf8'}
+          stroke={isNarrow ? 'var(--green)' : '#8c9d95'}
+          strokeWidth={isNarrow ? 1.8 : 1.2}
         />
-        <SubLabel x={36} y={82} align="start" tone="green" bold size={11.5} mono>
-          ルート Y：192.168.10.0/24（狭い：256 個）
-        </SubLabel>
-        <SubLabel x={36} y={100} align="start" tone="ink" size={11}>
-          優先度 500（低優先・番号大）→ 転送先 B
+        <SubLabel x={38} y={79} align="start" size={10.5} bold tone={isNarrow ? 'green' : 'muted'} mono>
+          ルート Y：192.168.10.0/24 (優先度 500・低)
         </SubLabel>
 
+        {/* Destination pin */}
         {isNarrow ? (
-          <>
-            <rect x={60} y={110} width={220} height={28} rx={6} fill="white" stroke="var(--green)" strokeWidth={1.6} />
-            <SubLabel x={170} y={129} tone="green" bold size={12} mono>
-              ● 宛先：192.168.10.25
+          <g>
+            <rect x={44} y={90} width={174} height={24} rx={6} fill="white" stroke="var(--green)" strokeWidth={1.4} />
+            <SubLabel x={131} y={106} size={10.5} bold tone="green" mono>
+              宛先：192.168.10.25
             </SubLabel>
-          </>
+          </g>
         ) : (
-          <>
-            <rect x={60} y={158} width={220} height={28} rx={6} fill="white" stroke="#1f5f7a" strokeWidth={1.6} />
-            <SubLabel x={170} y={177} tone="blue" bold size={12} mono>
-              ● 宛先：192.168.20.25（/24 の外）
+          <g>
+            <rect x={44} y={134} width={174} height={24} rx={6} fill="white" stroke="var(--green)" strokeWidth={1.4} />
+            <SubLabel x={131} y={150} size={10.5} bold tone="green" mono>
+              宛先：192.168.20.25
             </SubLabel>
-          </>
+          </g>
         )}
 
-        {/* 転送先ボックス 2 つ */}
+        {/* Arrows to Next Hops */}
         {isNarrow ? (
-          <Arrow d="M170 148V224H250V242" tone="green" />
+          <>
+            <UnreachedLine d="M88 168 V212" />
+            <Arrow d="M252 124 V212" tone="green" />
+            <SubLabel x={242} y={194} align="end" size={10} bold tone="green">
+              最長一致が先
+            </SubLabel>
+          </>
         ) : (
-          <BlueArrow d="M170 186V224H90V242" />
+          <>
+            <Arrow d="M88 168 V212" tone="green" />
+            <UnreachedLine d="M252 124 V212" />
+            <SubLabel x={98} y={194} align="start" size={10} bold tone="green">
+              /16 一致
+            </SubLabel>
+          </>
         )}
 
         <Box
           x={14}
-          y={242}
-          w={150}
-          h={68}
-          label="転送先 A（/16）"
-          detail={isNarrow ? '不採用（広い）' : '✓ 採用（X のみ一致）'}
-          tone={isNarrow ? 'muted' : 'green'}
+          y={212}
+          w={148}
+          h={54}
+          label={!isNarrow ? '✓ 転送先 A' : '転送先 A'}
+          detail={!isNarrow ? '/16 を採用' : '不採用'}
+          tone={!isNarrow ? 'green' : 'muted'}
         />
         <Box
-          x={176}
-          y={242}
-          w={150}
-          h={68}
-          label="転送先 B（/24）"
-          detail={isNarrow ? '✓ 採用（最長一致）' : '範囲外'}
+          x={178}
+          y={212}
+          w={148}
+          h={54}
+          label={isNarrow ? '✓ 転送先 B' : '転送先 B'}
+          detail={isNarrow ? '/24 を採用' : '不一致'}
           tone={isNarrow ? 'green' : 'muted'}
         />
       </Plot>
 
-      <p className="plot-intro">
-        次に VPC ファイアウォール。中央の壁ではなく <strong>各 VM の NIC 境界</strong> で評価され、最長一致ではなく <strong>優先度番号（同順位は DENY 勝ち）</strong> で決まる。一度許可された接続の応答と、逆方向からの新規接続の扱いの差を確かめる。
-      </p>
+      <Intro>
+        {`次に **VPC ファイアウォール**。これはネットワーク中央の壁ではなく、**各 VM のネットワーク口（NIC）ごと**に立つ門番だ。通信の向きは **Ingress（入ってくる受信。Part 0・4 の Cloud Run の Ingress とは別物）** と **Egress（出ていく送信）** に分かれ、ルール対象は IP 範囲のほか **ネットワークタグ（\`tag: app\` のように VM へ貼る識別ラベル）** でも指定できる。\n判定は最長一致ではなく **優先度番号（小さい方が先勝ち、同順位なら DENY 勝ち）** で決まり、最下層（優先度 \`65535\`）に「Ingress 全拒否・Egress 全許可」の暗黙ルールがある。また門番は **ステートフル（通話中を記憶する）** なので、一度許可した往路の返答は逆方向ルールなしで戻るが、相手からの新規接続は別審査になる。`}
+      </Intro>
+
       <Plot
-        question="同順位の勝敗と、ステートフル応答 vs 逆方向新規は？"
-        height={386}
+        question="ルールの優先度や送信方向を変えると、どこで止まる？"
+        height={314}
         controls={
           <Switch
-            label="FW の状態を切替"
-            state={fwState}
-            choices={['同順位 1000（DENY 勝）', 'DENY 1200（往復許可）', '逆方向の新規 :8080']}
+            label="評価する条件"
+            state={fwMode}
+            choices={['優先度 1000 同士', 'DENY を 1200 に変更', 'VM-B から新規 :8080']}
           />
         }
         description={
-          fwTie
-            ? 'VM-BのNICで優先度1000のALLOWと1000のDENYが同時一致。同順位はDENYが勝ちVM-Bへ未到達。'
-            : fwReply
-              ? 'DENYを1200に下げると1000のALLOWが勝ち通過。VM-BからVM-Aへの応答（IP:ポート反転）はステートフルで逆方向ルール不要の自動許可。'
-              : 'VM-BからVM-Aの8080番へ新しく接続を開始すると既存接続の応答ではないため、VM-Aの暗黙Ingress DENY（65535）で遮断される。'
+          fwTieDeny
+            ? 'VM-AからVM-Bの8080番への通信。VM-BのNICで優先度1000のALLOWとDENYが同時一致し、同順位はDENYが勝つため破棄される。'
+            : fwAllow
+              ? 'DENYを1200へ下げたため優先度1000のALLOWが勝ち8080番へ到達。反転した復路の応答はステートフル追跡によりVM-Aの暗黙Ingress Denyにかかわらず自動許可される。'
+              : 'VM-BからVM-Aの8080番へ新規接続を開始すると、既存接続の応答ではないためVM-AのNICで暗黙Ingress Deny（65535）により遮断される。'
         }
         caption={
-          [
-            'FW に最長一致はありません。送信元が狭い tag:app（ALLOW 1000）より、同じ優先度 1000 の DENY が必ず勝ち、VM-B の NIC で遮断されます。',
-            'DENY を 1200 に下げると 1000 の ALLOW が先勝ちします。追跡中の応答（.6:8080 → .5:51234）は VM-A の Ingress ルールを書かなくても自動通過します。',
-            '同じ 8080 番宛てでも、相手から新しく開始した接続（.6:53000 → .5:8080）は別コネクションです。VM-A の暗黙 Ingress DENY（65535）で止まります。',
-          ][fw]
+          <GuidedText
+            text={
+              fwTieDeny
+                ? 'ファイアウォールでは送信元範囲の狭さに関係なく優先度番号（小さいほど高優先）で決まり、同順位は必ず DENY が勝ちます。パケットは静かに捨てられるため接続タイムアウトになります。'
+                : fwAllow
+                  ? '優先度 1000 の ALLOW が 1200 の DENY より先に一致して到達します。復路（IP とポートが反転した応答）はステートフル追跡で自動許可されるため、VM-A 側に Ingress ルールは不要です。'
+                  : '同じ 8080 番宛てでも、相手から新しく始めた接続は追跡対象外です。VM-A 側の暗黙 Ingress Deny（優先度 65535）で遮断されます。'
+            }
+          />
         }
       >
-        {/* VM-A（上段） */}
-        <rect x={12} y={8} width={316} height={110} rx={10} fill="white" stroke="var(--ink)" />
-        <SubLabel x={24} y={26} align="start" tone="ink" bold size={12}>
-          VM-A（10.10.1.5 ／ tag: app）
-        </SubLabel>
-        <Box x={22} y={34} w={92} h={72} label="Egress" detail="暗黙 Allow" tone="green" />
+        {/* VM-A */}
         <Box
-          x={124}
-          y={34}
-          w={92}
-          h={72}
-          label="追跡応答"
-          detail={fwReply ? '✓ 自動許可' : '—'}
-          tone={fwReply ? 'green' : 'muted'}
-        />
-        <Box
-          x={226}
-          y={34}
-          w={92}
-          h={72}
-          label="Ingress"
-          detail={fwRevNew ? '× 65535遮断' : '暗黙 Deny'}
-          tone={fwRevNew ? 'bad' : 'muted'}
-        />
-
-        {/* 中央の通信帯 */}
-        {fwTie && (
-          <>
-            <Arrow d="M68 118V200" tone="bad" />
-            <rect x={86} y={142} width={236} height={36} rx={6} fill="#ffebe4" stroke="var(--bad)" />
-            <SubLabel x={204} y={158} tone="bad" bold size={11} mono>
-              新規① .5:51234 → .6:8080
-            </SubLabel>
-            <SubLabel x={204} y={173} tone="bad" bold size={10.5}>
-              VM-B NIC で同順位 DENY が勝ち遮断
-            </SubLabel>
-          </>
-        )}
-        {fwReply && (
-          <>
-            <Arrow d="M68 118V200" tone="green" />
-            <Arrow d="M166 200V118" tone="green" dashed />
-            <rect x={176} y={136} width={154} height={46} rx={6} fill="#d1f4df" stroke="var(--green)" />
-            <SubLabel x={253} y={155} tone="green" bold size={10} mono>
-              往 .5:51234 → .6:8080
-            </SubLabel>
-            <SubLabel x={253} y={172} tone="green" bold size={10} mono>
-              復 .6:8080 → .5:51234 ✓
-            </SubLabel>
-          </>
-        )}
-        {fwRevNew && (
-          <>
-            <Arrow d="M272 200V118" tone="bad" />
-            <rect x={16} y={138} width={244} height={42} rx={6} fill="#ffebe4" stroke="var(--bad)" />
-            <SubLabel x={138} y={155} tone="bad" bold size={11} mono>
-              逆方向の新規② .6:53000 → .5:8080
-            </SubLabel>
-            <SubLabel x={138} y={172} tone="bad" bold size={10.5}>
-              別コネクションのため VM-A NIC で遮断
-            </SubLabel>
-          </>
-        )}
-
-        {/* VM-B（下段） */}
-        <rect x={12} y={200} width={316} height={176} rx={10} fill="white" stroke="var(--ink)" />
-        <SubLabel x={24} y={219} align="start" tone="ink" bold size={12}>
-          VM-B（10.10.1.6 ／ tag: search）NIC 評価
-        </SubLabel>
-
-        <Box
-          x={22}
-          y={228}
-          w={144}
-          h={62}
-          label={fwRevNew ? 'VM-B Egress' : fwTie ? '優先度1000 DENY' : '優先度1000 ALLOW'}
-          detail={fwRevNew ? '暗黙 Allow で発信可' : fwTie ? '10.10.0.0/16 :8080(勝)' : 'app→search :8080 ✓'}
-          tone={fwRevNew ? 'ink' : fwTie ? 'bad' : 'green'}
-        />
-        <Box
-          x={174}
-          y={228}
-          w={144}
-          h={62}
-          label={fwRevNew ? 'VM-B Ingress ルール' : fwTie ? '優先度1000 ALLOW' : '優先度1200 DENY'}
-          detail={fwRevNew ? '今回未使用（発信側）' : fwTie ? 'app→search :8080(負)' : '10.10.0.0/16 :8080'}
-          tone="muted"
-        />
-
-        <Box
-          x={22}
-          y={302}
-          w={296}
-          h={60}
-          label={fwTie ? '× VM-B :8080 未到達' : fwReply ? '✓ :8080 到達 → 応答を反転返却' : 'VM-B から :8080 へ新規発信'}
+          x={14}
+          y={12}
+          w={312}
+          h={58}
+          label="VM-A（10.10.1.5 ／ tag: app）"
           detail={
-            fwTie
-              ? 'パケットは NIC で破棄（タイムアウト）'
-              : fwReply
-                ? 'ステートフル追跡により VM-A へ自動帰還'
-                : '送信 Egress は暗黙許可でも VM-A 受信で遮断'
+            fwReverse
+              ? '× Ingress 暗黙 Deny（65535）で新規接続を遮断'
+              : fwAllow
+                ? 'Egress 暗黙 Allow ／ 復路は追跡応答で自動許可'
+                : 'Egress 暗黙 Allow（VM-A の出口は通過）'
           }
-          tone={fwTie ? 'bad' : fwReply ? 'green' : 'ink'}
+          tone={fwReverse ? 'bad' : 'ink'}
         />
+
+        {/* Middle arrows */}
+        {fwTieDeny && (
+          <>
+            <Arrow d="M170 70 V140" tone="bad" />
+            <SubLabel x={182} y={108} align="start" size={10} mono tone="ink">
+              .5:51234 → .6:8080
+            </SubLabel>
+            <SubLabel x={182} y={128} align="start" size={9.5} bold tone="bad">
+              NIC 入口で審査 → 破棄
+            </SubLabel>
+          </>
+        )}
+
+        {fwAllow && (
+          <>
+            <Arrow d="M108 70 V140" tone="ink" />
+            <SubLabel x={100} y={104} align="end" size={9.5} mono tone="ink">
+              往 .5:51234
+            </SubLabel>
+            <SubLabel x={100} y={118} align="end" size={9.5} mono tone="ink">
+              → .6:8080
+            </SubLabel>
+
+            <Arrow d="M232 140 V70" tone="green" dashed />
+            <SubLabel x={240} y={104} align="start" size={9.5} mono tone="green">
+              復 .6:8080
+            </SubLabel>
+            <SubLabel x={240} y={118} align="start" size={9.5} mono tone="green">
+              → .5:51234
+            </SubLabel>
+          </>
+        )}
+
+        {fwReverse && (
+          <>
+            <Arrow d="M170 140 V70" tone="bad" />
+            <SubLabel x={182} y={103} align="start" size={10} mono tone="bad">
+              新規 .6:53000 → .5:8080
+            </SubLabel>
+            <SubLabel x={182} y={120} align="start" size={10} bold tone="bad">
+              × 応答ではないため対象外
+            </SubLabel>
+          </>
+        )}
+
+        {/* VM-B NIC evaluation */}
+        <rect
+          x={14}
+          y={142}
+          width={312}
+          height={158}
+          rx={10}
+          fill="white"
+          stroke={fwTieDeny ? 'var(--bad)' : fwAllow ? 'var(--green)' : '#8c9d95'}
+          strokeWidth={1.4}
+        />
+        <SubLabel x={26} y={163} align="start" size={11.5} bold tone="ink">
+          VM-B（10.10.1.6 ／ tag: search）の NIC
+        </SubLabel>
+
+        {/* Rule 1 */}
+        <rect
+          x={26}
+          y={174}
+          width={288}
+          height={36}
+          rx={6}
+          fill={fwAllow ? '#d1f4df' : '#f7faf8'}
+          stroke={fwAllow ? 'var(--green)' : '#b4c2bb'}
+          strokeWidth={fwAllow ? 1.6 : 1}
+        />
+        <SubLabel x={36} y={196} align="start" size={10} bold={fwAllow} tone={fwAllow ? 'green' : 'muted'} mono>
+          {fwAllow ? '✓ 優先度 1000 ALLOW (app→search :8080)' : '優先度 1000 ALLOW (app→search :8080)'}
+        </SubLabel>
+
+        {/* Rule 2 */}
+        <rect
+          x={26}
+          y={216}
+          width={288}
+          height={42}
+          rx={6}
+          fill={fwTieDeny ? '#ffebe4' : '#f7faf8'}
+          stroke={fwTieDeny ? 'var(--bad)' : '#b4c2bb'}
+          strokeWidth={fwTieDeny ? 1.6 : 1}
+        />
+        <SubLabel x={36} y={234} align="start" size={10} bold={fwTieDeny} tone={fwTieDeny ? 'bad' : 'muted'} mono>
+          {fwTieDeny
+            ? '× 優先度 1000 DENY (10.10.0.0/16 :8080)'
+            : '優先度 1200 DENY (10.10.0.0/16 :8080)'}
+        </SubLabel>
+        <SubLabel x={36} y={250} align="start" size={9.5} bold={fwTieDeny} tone={fwTieDeny ? 'bad' : 'muted'}>
+          {fwTieDeny ? '↑ 両方一致 → 同順位は DENY 勝ち（NIC で静かに破棄）' : '優先度 1000 が先勝ち（番号が小さいほど高優先）'}
+        </SubLabel>
+
+        {/* Bottom outcome inside VM-B */}
+        <SubLabel x={170} y={284} size={11} bold tone={fwTieDeny ? 'bad' : fwAllow ? 'green' : 'muted'}>
+          {fwTieDeny
+            ? 'OS :8080 未到達 → 接続タイムアウト'
+            : fwAllow
+              ? '✓ OS :8080 到達 → 応答を自動返却'
+              : 'Egress 暗黙 Allow で送信したが VM-A 側で遮断'}
+        </SubLabel>
       </Plot>
 
-      <p className="plot-intro">
-        最後に、外部 IP を持たないプライベート VM へパブリック IP や踏み台なしで安全にログインする <strong>IAP TCP 転送</strong>。次の 4 つの関所がすべて揃って初めて SSH が成立し、1 つでも欠けるとそこで止まる。
-      </p>
+      <Intro>
+        {`最後に、検索アプリの通信とは別目的となる **運用者の管理ログイン（SSH：\`tcp:22\`）** だ。VM に外部 IP を付けたり SSH 専用の経由サーバー（**踏み台 VM**）を置いたりすると攻撃面が増えるため、Google の専用窓口 **IAP（Identity-Aware Proxy）** を経由してトンネル接続する。\n成功するには、運用者 → IAP（中継元範囲 \`35.235.240.0/20\`）→ VM 内で 22 番を待つ **\`sshd\`** → IAM と連動した認証 **OS Login** の **4 つの関所すべて** を通る必要がある。`}
+      </Intro>
+
       <Plot
-        question="外部 IP なし VM への IAP SSH：4 関所のどこが欠けると止まる？"
-        height={380}
+        question="外部 IP なし VM への IAP SSH：1 つ欠けるとどこで止まる？"
+        height={328}
         controls={
           <Switch
-            label="欠ける条件を切替"
-            state={iapState}
-            choices={['4 条件すべて揃う', '① IAM なし', '② FW なし', '③ sshd 停止']}
+            label="条件を切替"
+            state={iapMode}
+            choices={['4 条件すべて揃う', '① IAM なし', '② FW 許可なし', '③ sshd 停止']}
           />
         }
         description={
           iapOk
-            ? '運用者からIAP(35.235.240.0/20)経由で、IAMのiap.tunnelResourceAccessor、VPC Ingress FWのtcp:22許可、VM内sshd待ち受け、OS LoginまたはSSH鍵認証の4条件が揃いSSH成功。'
+            ? '①利用者IAM、②VPC Ingress FW（IAP中継元35.235.240.0/20→tcp:22）、③VMのsshd待ち受け、④OS Login認証の4関所をすべて通過しSSHログイン成立。'
             : iapNoIam
-              ? '1つ目のIAM権限が欠けているため、IAPトンネルを開く前に拒否され、VPC FWやVMには未到達。'
+              ? '①利用者IAM（iap.tunnelResourceAccessor）不足でIAP入口にて拒否。②以降は未到達。'
               : iapNoFw
-                ? 'IAMは通ったが2つ目のVPC Ingress FW（35.235.240.0/20→tcp:22）がないためVMのNICで破棄されタイムアウト。'
-                : 'IAMとVPC FWを通過してVMのOSまで届いたが、3つ目のVM内sshdが22番で待ち受けていないため接続拒否で失敗し、OS Login認証へ進めない。'
+                ? '①IAMは通過するが、②VPC Ingress FWでIAP中継元35.235.240.0/20→tcp:22が遮断されタイムアウトまたは4003エラー。'
+                : '①IAMと②FWは通過するが、③VM内でsshdが22番待ち受けしておらず接続拒否。'
         }
         caption={
-          [
-            '運用者 → IAP（35.235.240.0/20）→ 外部 IP なし VM の順に進み、① IAM → ② FW → ③ VM の sshd (:22) → ④ OS Login または SSH 鍵認証の 4 条件が揃えば SSH できます。',
-            'IAP ではネットワーク到達より先に IAM が効きます。roles/iap.tunnelResourceAccessor がないとトンネル自体が開けません。',
-            'IAM を持っていても VPC FW は迂回できません。IAP の送信元範囲 35.235.240.0/20 からの tcp:22 Ingress 許可が必須です（22 番を DENY すると自分も締め出されます）。',
-            'IAM も VPC FW も通過して VM の OS まで到達していますが、sshd が 22 番で待ち受けていないため接続拒否になり認証段へ進めません。パブリック IP ではなく VM 内の sshd や OS FW を直します。',
-          ][iap]
+          <GuidedText
+            text={
+              iapOk
+                ? 'パブリック IP も踏み台 VM も置かずに安全に管理接続できます。VM に SA が紐づく場合は、OS Login 時に操作者へその SA への actAs 権限も要ります。'
+                : iapNoIam
+                  ? 'IAP SSH ではネットワークより先に IAM（roles/iap.tunnelResourceAccessor）が効きます。FW を開けてもここは通れません。'
+                  : iapNoFw
+                    ? 'IAP の中継元範囲 35.235.240.0/20 からの tcp:22 許可が必要です。IAM を持っていても VPC FW は迂回できません。'
+                    : '経路と FW を通過しても、VM 側の sshd が 22 番で待っていなければ接続拒否になります。外部 IP を付けても解決しません。'
+            }
+          />
         }
       >
-        <rect x={18} y={8} width={304} height={26} rx={6} fill="#eaf3f7" stroke="#1f5f7a" />
-        <SubLabel x={170} y={25} tone="blue" bold size={10.2}>
-          運用者 → IAP（35.235.240.0/20）→ 外部 IP なし VM
-        </SubLabel>
-
+        {/* Gate 1 */}
         <Box
-          x={18}
-          y={44}
-          w={304}
-          h={56}
-          label={iapNoIam ? '× ① 利用者 IAM（不足）' : '✓ ① 利用者 IAM'}
-          detail="roles/iap.tunnelResourceAccessor（最初の関所）"
-          tone={iapNoIam ? 'bad' : 'green'}
+          x={20}
+          y={12}
+          w={300}
+          h={52}
+          label={iapNoIam ? '× ① IAM 権限不足' : '① 利用者 IAM（IAP トンネル許可）'}
+          detail="roles/iap.tunnelResourceAccessor"
+          tone={iapNoIam ? 'bad' : 'ink'}
         />
-        {iapNoIam ? (
-          <UnreachedLine d="M170 100V126" />
-        ) : (
-          <Arrow d="M170 100V126" tone={iapNoFw ? 'bad' : 'green'} />
-        )}
+        {iapNoIam ? <UnreachedLine d="M170 64 V90" /> : <Arrow d="M170 64 V90" tone={iapNoFw ? 'bad' : 'ink'} />}
 
+        {/* Gate 2 */}
         <Box
-          x={18}
-          y={126}
-          w={304}
-          h={56}
-          label={iapNoFw ? '× ② VPC Ingress FW（未許可）' : iapNoIam ? '② VPC Ingress FW（未到達）' : '✓ ② VPC Ingress FW'}
-          detail="送信元 35.235.240.0/20 → tcp:22 を許可"
-          tone={iapNoFw ? 'bad' : iapNoIam ? 'muted' : 'green'}
+          x={20}
+          y={90}
+          w={300}
+          h={52}
+          label={iapNoFw ? '× ② VPC Ingress FW で遮断' : '② VPC Ingress FW'}
+          detail="IAP 中継元 35.235.240.0/20 → tcp:22"
+          tone={iapNoIam ? 'muted' : iapNoFw ? 'bad' : 'ink'}
         />
         {iapNoIam || iapNoFw ? (
-          <UnreachedLine d="M170 182V208" />
+          <UnreachedLine d="M170 142 V168" />
         ) : (
-          <Arrow d="M170 182V208" tone={iapNoSshd ? 'bad' : 'green'} />
+          <Arrow d="M170 142 V168" tone={iapNoSshd ? 'bad' : 'ink'} />
         )}
 
+        {/* Gate 3 */}
         <Box
-          x={18}
-          y={208}
-          w={304}
-          h={56}
-          label={
-            iapNoSshd
-              ? '× ③ VM の sshd 停止（接続拒否）'
-              : iapNoIam || iapNoFw
-                ? '③ VM の sshd (:22)（未到達）'
-                : '✓ ③ VM の sshd (:22 待ち受け)'
-          }
-          detail={iapNoSshd ? 'FW 通過済・VM 内で sshd が未起動' : 'TCP 接続を VM の 22 番ポートで受付'}
-          tone={iapNoSshd ? 'bad' : iapNoIam || iapNoFw ? 'muted' : 'green'}
+          x={20}
+          y={168}
+          w={300}
+          h={52}
+          label={iapNoSshd ? '× ③ sshd 停止（接続拒否）' : '③ VM 内の待ち受け'}
+          detail="sshd が tcp:22 で待機"
+          tone={iapNoIam || iapNoFw ? 'muted' : iapNoSshd ? 'bad' : 'ink'}
         />
-        {iapNoIam || iapNoFw || iapNoSshd ? (
-          <UnreachedLine d="M170 264V290" />
-        ) : (
-          <Arrow d="M170 264V290" tone="green" />
-        )}
+        {!iapOk ? <UnreachedLine d="M170 220 V246" /> : <Arrow d="M170 220 V246" tone="green" />}
 
+        {/* Gate 4 */}
         <Box
-          x={18}
-          y={290}
-          w={304}
+          x={20}
+          y={246}
+          w={300}
           h={62}
-          label={
-            iapOk
-              ? '✓ ④ OS Login または SSH 鍵 → 成立'
-              : '④ OS Login または SSH 鍵（未到達）'
-          }
-          detail="compute.osLogin 等（SA 紐付時は操作者に actAs）"
+          label={iapOk ? '④ OS Login 認証 → ✓ SSH 成立' : '④ OS Login / SSH 鍵（未到達）'}
+          detail="roles/compute.osLogin（SA 紐付時は actAs）"
           tone={iapOk ? 'green' : 'muted'}
         />
       </Plot>
@@ -1067,247 +1107,256 @@ export function RouteFirewallStatefulViz() {
 }
 
 /* ============================================================================
- * Part 3: PGA vs Public NAT（図 3-1）＋ 2 台 VM の NAT ポート変換表（図 3-2）
+ * Part 3: NAT ポート変換表（図 3-1）＋ PGA と Public Cloud NAT の境界（図 3-2）
  * ============================================================================ */
 export function PgaCloudNatViz() {
-  const pathState = useState(0);
-  const natState = useState(0);
+  const natMode = useState(0);
+  const pgaMode = useState(0);
 
-  const pm = pathState[0];
-  const isPgaOnly = pm === 0;
-  const isNatAdded = pm === 1;
-  const isNatRemove = pm === 2;
-
-  const isInbound = natState[0] === 1;
+  const isWebhook = natMode[0] === 1;
+  const pm = pgaMode[0];
+  const pmPgaOnly = pm === 0;
+  const pmWithNat = pm === 1;
+  const pmDeleted = pm === 2;
 
   return (
     <div className="study-plots">
-      <p className="plot-intro">
-        外部 IP を外した VM は、デフォルトルートが残っていても外へ出られない。宛先が <strong>Google API（GCS 等）だけならサブネット設定の PGA</strong>、<strong>一般インターネットへ出すなら Public Cloud NAT</strong> を使う。Cloud Router が中継箱ではない点と、NAT 削除時の罠も確認する。
-      </p>
+      <Intro>
+        {`外部 IP を外した VM には「すべての IPv4 宛先」を表す既定ルート（**\`0.0.0.0/0\`**）が残っているのに、一般の外部サイトへは繋がらない。相手サーバーから見て、社内専用の内線番号（プライベート IP）へ返事を戻せないためだ。\nそこで **Cloud NAT** が発信元の住所を「会社の代表番号（手動で予約し固定する **静的外部 IP**）」へ書き換え、どの VM の発信かを **ポート番号の変換表** に控えておく。まずこの変換表の動きを見ると、「2 台の応答は返せるのに、外部から自社へ新しく送られてくる通知（**Webhook**）はなぜ受けられず **ロードバランサー（外部からの受信を振り分ける窓口）** が必要なのか」が自然に解ける。`}
+      </Intro>
+
       <Plot
-        question="PGA と Public Cloud NAT、通信経路と相互作用はどう違う？"
-        height={398}
+        question="1 つの外部 IP を 2 台で共有するとき、応答と新規受信はどう扱われる？"
+        height={304}
         controls={
           <Switch
-            label="サブネット構成を切替"
-            state={pathState}
-            choices={['PGA のみ ON', 'Public NAT 追加', 'NAT 削除時の罠']}
+            label="通信の向き"
+            state={natMode}
+            choices={['VM → 外部 SaaS（往復）', '外部 → NAT へ新規 Webhook']}
           />
         }
         description={
-          isPgaOnly
-            ? 'サブネット設定PGAのみON。VMからGCSへはGoogle内部網で到達するが、一般外部SaaSはNAT不在でタイムアウト。'
-            : isNatAdded
-              ? 'Public NATを追加すると対象サブネットのPGAは自動有効化され、GCSはNAT変換されずGoogle内部網を通る。一般外部SaaSのみ静的外部IP経由で到達。Cloud Routerは設定配布のみのコントロールプレーン。'
-              : '元のサブネット設定がPGA OFFのままPublic NATを削除すると、自動有効だった実効PGAも消え、GCS通信まで途切れる。削除前にPGAを手動ONにする必要がある。'
+          isWebhook
+            ? '外部からNATの静的IP（34.84.10.20:443）へ新規Webhookが届いても、変換表に対応する既存エントリがないためVM-A/Bへ振り分けられず破棄される。'
+            : 'VM-A（10.20.1.5:51234）とVM-B（10.20.1.6:51234）が同じ送信元ポートで発信しても、Public Cloud NATが34.84.10.20の別ポート(:40001/:40002)へ変換表で記録し、応答を逆引きして各VMへ戻す。'
         }
         caption={
-          [
-            'Private Google Access（PGA）は独立装置ではなくサブネット設定です。default-internet-gateway ルートを使っても宛先が Google API と判定され Google 内部網に留まります（一般外部は不可）。',
-            'Public NAT を適用すると PGA は自動で有効になり、GCS 向け通信は NAT 変換されず Google 内部網を通ります。Cloud Router は設定を配布するコントロールプレーンで、実パケットは通りません。',
-            'NAT 稼働中は実効上 PGA が ON でも、サブネット自体の設定値（privateIpGoogleAccess）は自動書換されません。元々 OFF の環境から NAT を消す前に、必ず PGA を明示 ON にして確認します。',
-          ][pm]
-        }
-      >
-        {/* 上部：Cloud Router（コントロールプレーン） */}
-        <rect
-          x={14}
-          y={10}
-          width={296}
-          height={48}
-          rx={8}
-          fill={isNatAdded ? 'white' : '#f7faf8'}
-          stroke={isNatAdded ? 'var(--muted)' : 'var(--figure-line)'}
-          strokeDasharray="5 4"
-        />
-        <SubLabel x={162} y={30} tone={isNatAdded ? 'ink' : 'muted'} bold size={12}>
-          Cloud Router（コントロールプレーン）
-        </SubLabel>
-        <SubLabel x={162} y={48} tone="muted" size={10.2}>
-          {isNatAdded ? 'NAT 設定を配布（実パケットは通過しない）' : isNatRemove ? 'NAT 削除済（静的外部 IP は別途解放必須）' : '未作成（PGA だけなら不要）'}
-        </SubLabel>
-
-        {/* サブネット（既定ルートは VPC/サブネット側・PGA バッジは左経路の真上） */}
-        <rect x={14} y={82} width={296} height={96} rx={10} fill="#f4faf6" stroke="var(--green)" strokeDasharray="5 4" />
-        <SubLabel x={24} y={100} align="start" tone="green" bold size={10.5}>
-          サブネット 10.20.1.0/24（既定ルート 0.0.0.0/0）
-        </SubLabel>
-        <Box x={24} y={108} w={276} h={38} label="外部 IP なし VM（10.20.1.5）" detail="内部 IP のみ・パブリック IP なし" tone="ink" />
-        <rect
-          x={24}
-          y={151}
-          width={142}
-          height={21}
-          rx={4}
-          fill={isNatRemove ? '#ffebe4' : '#d1f4df'}
-          stroke={isNatRemove ? 'var(--bad)' : 'var(--green)'}
-        />
-        <SubLabel x={95} y={165} tone={isNatRemove ? 'bad' : 'green'} bold size={9.5}>
-          {isPgaOnly ? '設定：PGA ON' : isNatAdded ? 'NAT 適用→実効 PGA ON' : '元設定：PGA OFF!'}
-        </SubLabel>
-        <SubLabel x={236} y={165} tone="muted" size={9.8}>
-          一般外部宛て出口
-        </SubLabel>
-
-        {/* 分岐矢印：左＝GCS（PGA）、右＝外部 SaaS（NAT） */}
-        <Arrow d="M84 178V220" tone={isNatRemove ? 'bad' : 'green'} />
-        <SubLabel x={92} y={203} align="start" tone={isNatRemove ? 'bad' : 'green'} bold size={9.8}>
-          {isNatRemove ? '× 途切れる' : 'NAT 非経由'}
-        </SubLabel>
-
-        <Arrow d="M238 178V220" tone={isNatAdded ? 'green' : 'bad'} />
-        <SubLabel x={246} y={203} align="start" tone={isNatAdded ? 'blue' : 'bad'} bold size={9.8}>
-          {isNatAdded ? 'NAT 変換' : '出口なし'}
-        </SubLabel>
-
-        {/* Cloud Router からの点線設定配布矢印（余白内に明確配置） */}
-        {isNatAdded && (
-          <>
-            <Arrow d="M310 34H328V251H310" tone="muted" dashed />
-            <SubLabel x={324} y={72} align="end" tone="muted" bold size={9.5}>
-              設定配布
-            </SubLabel>
-          </>
-        )}
-
-        {/* 左中下：Google 内部網 → GCS */}
-        <Box
-          x={14}
-          y={220}
-          w={142}
-          h={62}
-          label={isNatRemove ? '× PGA 失効' : 'Google 内部網'}
-          detail={isNatRemove ? '削除前に PGA ON' : '10.20.1.5 のまま到達'}
-          tone={isNatRemove ? 'bad' : 'green'}
-        />
-        <Arrow d="M85 282V310" tone={isNatRemove ? 'bad' : 'green'} dashed={isNatRemove} />
-        <Box
-          x={14}
-          y={310}
-          w={142}
-          h={72}
-          label="Google API"
-          detail={isNatRemove ? '× GCS 停止リスク' : '✓ GCS 到達'}
-          tone={isNatRemove ? 'bad' : 'green'}
-        />
-
-        {/* 右中下：Public Cloud NAT → 外部 SaaS */}
-        <Box
-          x={168}
-          y={220}
-          w={142}
-          h={62}
-          label="Public Cloud NAT"
-          detail={isNatAdded ? '静的 IP 34.84.10.20' : '未配置 / 削除済'}
-          tone={isNatAdded ? 'green' : 'muted'}
-        />
-        <Arrow d="M239 282V310" tone={isNatAdded ? 'green' : 'bad'} dashed={!isNatAdded} />
-        <Box
-          x={168}
-          y={310}
-          w={142}
-          h={72}
-          label="外部 SaaS"
-          detail={isNatAdded ? '✓ 固定 IP で到達' : '× タイムアウト'}
-          tone={isNatAdded ? 'green' : 'bad'}
-        />
-      </Plot>
-
-      <p className="plot-intro">
-        では、1 つの静的外部 IP を 2 台の VM で共有したとき、どうやって応答を迷わず元の VM へ返せるのか。また「同じ外部 IP 宛てに外部から Webhook を送ったら届くのでは？」がなぜ成立しないのかを、NAT の <strong>ポート変換表</strong> で見る。
-      </p>
-      <Plot
-        question="2 台の応答は返せるのに、外部からの新規 Webhook はなぜ弾かれる？"
-        height={356}
-        controls={
-          <Switch
-            label="通信方向を切替"
-            state={natState}
-            choices={['内→外と応答（成功）', '外部から新規 Webhook（破棄）']}
+          <GuidedText
+            text={
+              isWebhook
+                ? 'Cloud NAT は送信専用です。まだ通話していない相手から代表番号へ新規リクエストが届いても、変換表に記録がないためどの VM へ渡すべきか分からず破棄されます。外部からの受信にはロードバランサー等を前段に置きます。'
+                : '同じ送信元ポート :51234 でも、NAT が別々の外部ポート（:40001 / :40002）を割り振って控えるため、返答を迷わず元の VM へ戻せます。'
+            }
           />
         }
-        description={
-          isInbound
-            ? '外部パートナーから34.84.10.20:443へ新規Webhookが届いても、NATポート変換表に該当エントリがなくVM-AとVM-Bのどちらへ送るか不明なため破棄される。'
-            : 'VM-AとVM-Bが同じ送信元ポート51234で発信しても、NATが34.84.10.20:40001と:40002へ別々に変換表へ記録するため、応答パケットを各VMへ正確に返送できる。'
-        }
-        caption={
-          isInbound
-            ? 'Cloud NAT は送信専用です。まだ通話していない外部からの新規接続（34.84.10.20:443）は変換表に該当がなく、誰の内線へ繋ぐか判別できないため破棄されます。外部受信には Load Balancing 等を使います。'
-            : '2 台の VM が同じ送信元ポート :51234 を使っても、NAT が外部ポート :40001 / :40002 へ振り分けて変換表に控えるため、応答の宛先ポートを逆引きして迷わず元の VM へ戻せます。'
-        }
       >
-        {/* 上段：2 台の VM */}
-        <Box x={14} y={10} w={150} h={62} label="VM-A（内部のみ）" detail="10.20.1.5:51234" tone="ink" />
-        <Box x={176} y={10} w={150} h={62} label="VM-B（内部のみ）" detail="10.20.1.6:51234" tone="ink" />
+        {/* Two VMs */}
+        <Box x={14} y={12} w={146} h={46} label="VM-A（10.20.1.5）" detail="送信元 :51234" tone={isWebhook ? 'muted' : 'ink'} />
+        <Box x={180} y={12} w={146} h={46} label="VM-B（10.20.1.6）" detail="送信元 :51234" tone={isWebhook ? 'muted' : 'ink'} />
 
-        {/* VM ↔ NAT 矢印 */}
-        {!isInbound && (
+        {/* VM <-> NAT arrows */}
+        {isWebhook ? (
           <>
-            <BlueArrow d="M76 72V110" />
-            <BlueArrow d="M102 110V72" dashed />
-            <BlueArrow d="M238 72V110" />
-            <BlueArrow d="M264 110V72" dashed />
+            <UnreachedLine d="M87 58 V96" />
+            <UnreachedLine d="M253 58 V96" />
+          </>
+        ) : (
+          <>
+            <Arrow d="M74 58 V96" tone="ink" />
+            <Arrow d="M100 96 V58" tone="green" dashed />
+            <Arrow d="M240 58 V96" tone="ink" />
+            <Arrow d="M266 96 V58" tone="green" dashed />
           </>
         )}
 
-        {/* 中段：NAT ポート変換表 */}
+        {/* NAT Translation Table */}
         <rect
           x={14}
-          y={110}
+          y={96}
           width={312}
-          height={122}
+          height={98}
           rx={10}
-          fill="white"
-          stroke={isInbound ? 'var(--bad)' : '#1f5f7a'}
+          fill={isWebhook ? '#ffebe4' : 'white'}
+          stroke={isWebhook ? 'var(--bad)' : 'var(--ink)'}
           strokeWidth={1.6}
         />
-        <rect x={14} y={110} width={312} height={28} rx={10} fill={isInbound ? '#ffebe4' : '#eaf3f7'} />
-        <SubLabel x={170} y={129} tone={isInbound ? 'bad' : 'blue'} bold size={11.5}>
+        <SubLabel x={170} y={117} size={12} bold tone={isWebhook ? 'bad' : 'ink'}>
           Public Cloud NAT 変換表（34.84.10.20）
         </SubLabel>
-
-        <rect x={24} y={146} width={292} height={28} rx={5} fill="#f7faf8" stroke="var(--figure-line)" />
-        <SubLabel x={170} y={165} tone="ink" bold size={11} mono>
+        <SubLabel x={170} y={142} size={10.5} mono tone={isWebhook ? 'muted' : 'ink'}>
           10.20.1.5:51234 ↔ 34.84.10.20:40001
         </SubLabel>
-
-        <rect x={24} y={180} width={292} height={28} rx={5} fill="#f7faf8" stroke="var(--figure-line)" />
-        <SubLabel x={170} y={199} tone="ink" bold size={11} mono>
+        <SubLabel x={170} y={162} size={10.5} mono tone={isWebhook ? 'muted' : 'ink'}>
           10.20.1.6:51234 ↔ 34.84.10.20:40002
         </SubLabel>
-
-        <SubLabel x={170} y={225} tone={isInbound ? 'bad' : 'green'} bold size={10.5}>
-          {isInbound ? '× 宛先 :443 の新規接続は表になく破棄' : '✓ 応答ポート :40001 / :40002 を逆引き返送'}
+        <SubLabel x={170} y={183} size={10.5} bold tone={isWebhook ? 'bad' : 'green'}>
+          {isWebhook ? '× 外部新規 :443 は表に該当なし → 破棄' : '✓ 応答はポート逆引きで各 VM へ返送'}
         </SubLabel>
 
-        {/* NAT ↔ 外部 SaaS 矢印 */}
-        {isInbound ? (
+        {/* NAT <-> SaaS arrows */}
+        {isWebhook ? (
           <>
-            <Arrow d="M170 282V238" tone="bad" />
-            <SubLabel x={180} y={264} align="start" tone="bad" bold size={10.5}>
-              × 新規 :443 遮断
+            <Arrow d="M170 240 V194" tone="bad" />
+            <SubLabel x={182} y={221} align="start" size={10} bold tone="bad">
+              新規 Webhook（:443）
             </SubLabel>
           </>
         ) : (
           <>
-            <BlueArrow d="M150 232V282" />
-            <BlueArrow d="M190 282V232" dashed />
-            <SubLabel x={140} y={262} align="end" tone="blue" size={10.5}>往路</SubLabel>
-            <SubLabel x={200} y={262} align="start" tone="blue" size={10.5}>応答</SubLabel>
+            <Arrow d="M148 194 V240" tone="ink" />
+            <Arrow d="M192 240 V194" tone="green" dashed />
+            <SubLabel x={140} y={221} align="end" size={9.5} tone="muted">
+              送信
+            </SubLabel>
+            <SubLabel x={200} y={221} align="start" size={9.5} tone="green">
+              応答
+            </SubLabel>
           </>
         )}
 
-        {/* 下段：外部 SaaS */}
+        <Box
+          x={38}
+          y={240}
+          w={264}
+          h={48}
+          label="外部パートナー SaaS"
+          detail={isWebhook ? 'NAT の静的 IP 宛てに新規送信' : '✓ 送信元 34.84.10.20 で到達'}
+          tone={isWebhook ? 'ink' : 'green'}
+        />
+      </Plot>
+
+      <Intro>
+        {`ただし宛先が **Google API（Cloud Storage や BigQuery 等）だけ** なら、わざわざ Cloud NAT を立てなくても、サブネットの設定スイッチ **Private Google Access（PGA）** を ON にするだけで Google 内部網のまま届く。\nまた Public Cloud NAT をサブネットに適用すると、実効上の PGA が自動で有効になる（GCS は NAT 変換されない）。NAT 作成時に必要な **Cloud Router** は設定を配布するコントロールプレーンで、実パケットは通過しない点も押さえる。`}
+      </Intro>
+
+      <Plot
+        question="PGA と Public Cloud NAT の有無で、2 つの宛先はどう変わる？"
+        height={322}
+        controls={
+          <Switch
+            label="サブネット構成"
+            state={pgaMode}
+            choices={['PGA のみ ON', 'Public NAT 追加', '元が PGA OFF で NAT 削除']}
+          />
+        }
+        description={
+          pmPgaOnly
+            ? 'PGAのみONのサブネット。外部IPなしVMからGCSはGoogle内部網で到達するが、一般の外部SaaSへはNATがなく未到達。'
+            : pmWithNat
+              ? 'Public Cloud NATを追加。Cloud Routerは破線で設定配布のみ（パケット非通過）。GCSは実効PGA自動ONによりNAT非経由でGoogle内部網を通り、外部SaaSのみNATの静的IPで到達する。'
+              : '元々PGA設定がOFFのサブネットからNATを削除した状態。実効PGAも外れ、外部SaaSだけでなくGCSまで到達できなくなる。'
+        }
+        caption={
+          <GuidedText
+            text={
+              pmPgaOnly
+                ? 'Google API（GCS）だけなら PGA を ON にするだけで済み、不要な一般インターネット出口を作らずに済みます。'
+                : pmWithNat
+                  ? 'NAT を適用すると実効上の PGA が自動で有効になり、GCS は NAT 変換されず Google 内部網を通ります。Cloud Router は設定を配布するだけでパケットは通りません。'
+                  : 'NAT 適用中に有効だったのは実効上の PGA であり、サブネット自体の設定値が自動で ON に書き換わるわけではありません。削除前にサブネットの PGA を明示的に ON へ確認し、手動予約の静的 IP も別途解放します。'
+            }
+          />
+        }
+      >
+        {/* Top quiet Cloud Router (control-plane for NAT) */}
         <Box
           x={14}
-          y={282}
-          w={312}
-          h={62}
-          label="外部パートナー SaaS（一般インターネット）"
-          detail={isInbound ? '× 新規 Webhook 送信不可（受信には LB 等）' : '✓ 送信元 34.84.10.20 で受信・IP 許可リスト可'}
-          tone={isInbound ? 'bad' : 'green'}
+          y={10}
+          w={296}
+          h={44}
+          label="Cloud Router（NAT の設定配布）"
+          detail={pmWithNat ? '設定配布のみ（実パケットは通らない）' : '未配置（NAT 利用時のみ配置）'}
+          tone="muted"
+        />
+
+        {/* Always-visible control-plane connection to Public Cloud NAT */}
+        <path
+          d="M310 32 H332 V195 H318"
+          fill="none"
+          stroke={pmWithNat ? 'var(--ink)' : '#8c9d95'}
+          strokeWidth={1.35}
+          strokeDasharray="4 3"
+        />
+        <Arrow d="M326 195 H312" tone={pmWithNat ? 'ink' : 'muted'} dashed />
+
+        {/* Subnet crisp dashed zone + VM */}
+        <rect
+          x={14}
+          y={68}
+          width={296}
+          height={74}
+          rx={10}
+          fill="#fbfdfb"
+          stroke="#8c9d95"
+          strokeWidth={1.35}
+          strokeDasharray="5 4"
+        />
+        <SubLabel x={24} y={85} align="start" size={9.8} tone="muted" mono>
+          サブネット 10.20.1.0/24（0.0.0.0/0 既定ルート）
+        </SubLabel>
+        <Box
+          x={24}
+          y={93}
+          w={276}
+          h={42}
+          label="外部 IP なし VM（10.20.1.5）"
+          detail={pmPgaOnly ? 'サブネット PGA：ON' : pmWithNat ? 'NAT 適用 → 実効 PGA ON' : '元設定 PGA：OFF'}
+          tone={pmDeleted ? 'bad' : 'ink'}
+        />
+
+        {/* Two branches directly from VM box bottom (y=135) */}
+        {/* Left: Google API */}
+        <Arrow d="M88 135 V172" tone={pmDeleted ? 'bad' : 'green'} />
+        <SubLabel x={96} y={162} align="start" size={9.5} bold tone={pmDeleted ? 'bad' : 'green'}>
+          {pmWithNat ? 'NAT 非経由' : pmDeleted ? '× PGA 無効' : '内部網'}
+        </SubLabel>
+        <Box
+          x={14}
+          y={172}
+          w={140}
+          h={46}
+          label="Google 内部網"
+          detail={pmDeleted ? '経路なし' : '10.20.1.5 のまま'}
+          tone={pmDeleted ? 'muted' : 'ink'}
+        />
+        {pmDeleted ? <UnreachedLine d="M84 218 V252" /> : <Arrow d="M84 218 V252" tone="green" />}
+        <Box
+          x={14}
+          y={252}
+          w={140}
+          h={52}
+          label="GCS（Google API）"
+          detail={pmDeleted ? '× 到達停止' : '✓ 到達'}
+          tone={pmDeleted ? 'bad' : 'green'}
+        />
+
+        {/* Right: External SaaS */}
+        {pmWithNat ? (
+          <Arrow d="M236 135 V172" tone="ink" />
+        ) : (
+          <Arrow d="M236 135 V172" tone="bad" />
+        )}
+        <SubLabel x={244} y={162} align="start" size={9.5} bold tone={pmWithNat ? 'ink' : 'bad'}>
+          {pmWithNat ? 'NAT 変換' : '× 出口なし'}
+        </SubLabel>
+        <Box
+          x={170}
+          y={172}
+          w={140}
+          h={46}
+          label="Public Cloud NAT"
+          detail={pmWithNat ? '静的 IP 34.84.10.20' : pmDeleted ? '削除済み' : '未配置'}
+          tone={pmWithNat ? 'ink' : 'muted'}
+        />
+        {pmWithNat ? <Arrow d="M240 218 V252" tone="green" /> : <UnreachedLine d="M240 218 V252" />}
+        <Box
+          x={170}
+          y={252}
+          w={140}
+          h={52}
+          label="外部 SaaS"
+          detail={pmWithNat ? '✓ 固定 IP で到達' : '× 未到達'}
+          tone={pmWithNat ? 'green' : 'bad'}
         />
       </Plot>
     </div>
@@ -1315,430 +1364,450 @@ export function PgaCloudNatViz() {
 }
 
 /* ============================================================================
- * Part 4: Cloud Run 受信（図 4-1）＋ 送信・NAT・リビジョン（図 4-2）＋ IP 容量（図 4-3）
+ * Part 4: Cloud Run 正面受付（図 4-1）＋ 裏口 Egress とリビジョン（図 4-2）＋ /26 容量バー（図 4-3）
  * ============================================================================ */
 export function CloudRunAsymmetricVpcViz() {
-  const inState = useState(0);
-  const outState = useState(0);
-  const ipState = useState(0);
+  const inMode = useState(0);
+  const outMode = useState(0);
+  const capMode = useState(0);
 
-  const im = inState[0];
-  const inAll = im === 0;
-  const inExtDeny = im === 1;
-  const inSameVpc = im === 2;
-  const inIamDeny = im === 3;
+  const im = inMode[0];
+  const imAll = im === 0;
+  const imIntExt = im === 1;
+  const imIntVpc = im === 2;
+  const imIamFail = im === 3;
 
-  const om = outState[0];
-  const isPriv = om === 0;
-  const isAllNoNat = om === 1;
-  const isAllWithNat = om === 2;
+  const om = outMode[0];
+  const omPriv = om === 0;
+  const omAllNoNat = om === 1;
+  const omAllNat = om === 2;
 
-  const isRolling = ipState[0] === 1;
+  const isRoll = capMode[0] === 1;
 
   return (
     <div className="study-plots">
-      <p className="plot-intro">
-        Cloud Run は VPC の外にあるオフィスビルだ。まず <strong>正面受付（受信＝接続①）</strong> を見る。ここには VPC ファイアウォールは効かず、Google Frontend の <strong>① Ingress 設定</strong> と <strong>② IAM（<code>roles/run.invoker</code>）</strong> の 2 関所で判定される。
-      </p>
+      <Intro>
+        {`ここで Part 0 の「2 つの独立した往復図」へ戻る。Cloud Run は VPC の「中」にある箱ではなく、**VPC の外**に建つサービスだ。\nまず **正面受付（接続①：受信）** を見る。ここは VPC ファイアウォールの対象外で、Google Frontend の **① Ingress（どの経路からの通信を受けるか）** と **② IAM（\`roles/run.invoker\`）** の 2 関所で判定される（Cloud Run の窓口は Google API 側のエンドポイント経由で呼ばれるため、外部 IP なしの同一 VPC 内 VM から呼ぶにはサブネットの **PGA ON** が要る）。なお \`ingress=internal\` 変更はサービス単位の設定なので **新リビジョンは作られない**。`}
+      </Intro>
+
       <Plot
-        question="Cloud Run の受信（接続①）：Ingress と IAM はどう効く？"
-        height={354}
+        question="Ingress と IAM の条件を変えると、正面受付のどこで止まる？"
+        height={292}
         controls={
           <Switch
-            label="受信パターンを切替"
-            state={inState}
-            choices={['all（外部から）', 'internal（外部から）', 'internal（同一VPC）', 'IAM 不足 (403)']}
+            label="受信条件"
+            state={inMode}
+            choices={['all / 外部から', 'internal / 外部から', 'internal / 同一 VPC', 'IAM 権限不足']}
           />
         }
         description={
-          inAll
-            ? 'ingress=allでは外部クライアントからGoogle FrontendのIngressとIAMを通過しCloud Runのstdoutへ到達する。VPC FWは対象外。'
-            : inExtDeny
-              ? 'ingress=internalへ外部（または別プロジェクトVPC）からアクセスするとGoogle FrontendのIngress制御で404等になりコンテナ未到達。'
-              : inSameVpc
-                ? '同一プロジェクトのVPC内VM（サブネットPGA ON）からIDトークン付きで呼ぶと、ingress=internalとIAMの両関所を通過して200 OK。'
-                : 'Ingressを通過しても呼び出し元にroles/run.invokerがないとGoogle FrontendのIAM認証で403拒否されコンテナ未到達。'
+          imAll
+            ? 'ingress=allで外部から呼び出し。Ingress・IAMの両方を通過しCloud Runが起動、stdoutに記録が残る。'
+            : imIntExt
+              ? 'ingress=internalに対して外部から呼び出し。①Ingress制御で404拒否され、②IAMやコンテナには未到達（stdout 0件）。'
+              : imIntVpc
+                ? 'ingress=internalに対して同一プロジェクトVPC内VM（PGA ON）から有効トークンで呼び出し。①Ingressと②IAMの両方を通過し200 OK。'
+                : '同一VPC内VMから呼び出し①Ingressは通過するが、②IAM認証で403拒否されコンテナ未到達（stdout 0件）。'
         }
         caption={
-          [
-            'VPC ファイアウォールは Cloud Run の受信に効きません。ingress=all では外部から Google Frontend へ届き、IAM 認証を通過するとコンテナが動きます。',
-            'ingress=internal は同一プロジェクトの VPC 等からの内部経路だけを許します。外部や別プロジェクト VPC からは入口で 404 等になり stdout は 0 件です。',
-            '同一プロジェクトの外部 IP なし VM から internal な Cloud Run を呼ぶには、サブネットの PGA ON に加えて ID トークンと roles/run.invoker が必要です。',
-            'ingress=internal を通過しても、認証必須サービスなら IAM の関所が残ります。権限不足は入口で 403 になり、コンテナの stdout には記録されません。',
-          ][im]
+          <GuidedText
+            text={
+              imAll
+                ? '外部からの呼び出しも Ingress を通過し、次に IAM 認証を通ってコンテナへ届きます（VPC ファイアウォールは受信には効きません）。'
+                : imIntExt
+                  ? 'ingress=internal は同一プロジェクトの VPC など内部経路だけを許します。外部からは IAM 判定より前の入口で拒否（404 等）され、stdout は 0 件です。'
+                  : imIntVpc
+                    ? '外部 IP なし VM でもサブネットの PGA が ON なら Google 内部網で ① Ingress を通り、有効な ID トークンで ② IAM も通過します。'
+                    : '同じ VPC 内から呼んで ① Ingress を通っても、認証必須サービスなら ② IAM（roles/run.invoker）が足りなければ 403 で止まります。'
+            }
+          />
         }
       >
-        <SubLabel x={170} y={20} tone="muted" bold size={11}>
-          ※ VPC ファイアウォールは Cloud Run 受信の対象外
-        </SubLabel>
-
+        {/* Caller */}
         <Box
-          x={18}
-          y={30}
-          w={304}
-          h={54}
-          label={inSameVpc || inIamDeny ? '同一プロジェクト VPC 内 VM' : '外部クライアント / 別プロジェクト VPC'}
+          x={20}
+          y={12}
+          w={300}
+          h={46}
+          label={imAll || imIntExt ? '外部の利用者（インターネット）' : '同一プロジェクト VPC 内 VM'}
           detail={
-            inSameVpc
-              ? 'サブネット PGA ON ＋ ID トークン付与'
-              : inIamDeny
-                ? 'サブネット PGA ON・ID トークン / Invoker 不足'
-                : '有効な ID トークンあり'
+            imAll
+              ? '有効な ID トークンあり'
+              : imIntExt
+                ? 'トークン有無に関わらず外部経路'
+                : imIntVpc
+                  ? 'PGA ON ＋ 有効 ID トークン'
+                  : 'PGA ON ／ Invoker 権限なし'
           }
           tone="ink"
         />
-        <BlueArrow d="M170 84V112" />
 
-        {/* Google Frontend 2 関所 */}
+        <Arrow d="M170 58 V90" tone={imIntExt ? 'bad' : 'ink'} />
+
+        {/* Google Frontend zone */}
         <rect
-          x={18}
-          y={112}
-          width={304}
-          height={146}
+          x={14}
+          y={90}
+          width={312}
+          height={102}
           rx={10}
-          fill="#eaf3f7"
-          stroke={inExtDeny || inIamDeny ? 'var(--bad)' : '#1f5f7a'}
-          strokeWidth={1.5}
+          fill="#fbfdfb"
+          stroke="#8c9d95"
+          strokeWidth={1.35}
+          strokeDasharray="5 4"
         />
-        <SubLabel x={170} y={131} tone="blue" bold size={12}>
-          Google Frontend（受信入口）
+        <SubLabel x={26} y={108} align="start" size={10.5} bold tone="ink">
+          Google Frontend（VPC ファイアウォール対象外）
         </SubLabel>
 
         <Box
-          x={30}
-          y={140}
-          w={280}
-          h={46}
-          label={inExtDeny ? '× ① Ingress 制御（internal）' : `✓ ① Ingress 制御（${inAll ? 'all' : 'internal'}）`}
-          detail={
-            inExtDeny
-              ? '外部・別プロジェクト VPC は 404 等で拒否'
-              : inSameVpc || inIamDeny
-                ? '同一プロジェクト内部経路として通過'
-                : '全経路を許可'
-          }
-          tone={inExtDeny ? 'bad' : 'green'}
+          x={24}
+          y={118}
+          w={136}
+          h={62}
+          label={imIntExt ? '× ① Ingress' : '✓ ① Ingress'}
+          detail={imAll ? 'all（通過）' : imIntExt ? 'internal（404）' : 'internal（通過）'}
+          tone={imIntExt ? 'bad' : 'ink'}
         />
-        {inExtDeny ? (
-          <UnreachedLine d="M170 186V202" />
+        {imIntExt ? (
+          <UnreachedLine d="M160 149 H180" />
         ) : (
-          <Arrow d="M170 186V202" tone={inIamDeny ? 'bad' : 'green'} />
+          <Arrow d="M160 149 H180" tone={imIamFail ? 'bad' : 'ink'} />
         )}
         <Box
-          x={30}
-          y={202}
-          w={280}
-          h={46}
-          label={inIamDeny ? '× ② IAM 認証（403 拒否）' : inExtDeny ? '② IAM 認証（未到達）' : '✓ ② IAM 認証（run.invoker）'}
-          detail={inIamDeny ? 'トークン / run.invoker 不足で停止' : inExtDeny ? 'Ingress で停止済み' : '呼び出し元の身元とロールを確認'}
-          tone={inIamDeny ? 'bad' : inExtDeny ? 'muted' : 'green'}
+          x={180}
+          y={118}
+          w={136}
+          h={62}
+          label={imIntExt ? '② IAM' : imIamFail ? '× ② IAM' : '✓ ② IAM'}
+          detail={imIntExt ? '未到達' : imIamFail ? '403 拒否' : 'Invoker 通過'}
+          tone={imIntExt ? 'muted' : imIamFail ? 'bad' : 'ink'}
         />
 
-        {inExtDeny || inIamDeny ? (
-          <UnreachedLine d="M170 258V284" />
+        {imIntExt || imIamFail ? (
+          <UnreachedLine d="M170 192 V224" />
         ) : (
-          <Arrow d="M170 258V284" tone="green" />
+          <Arrow d="M170 192 V224" tone="green" />
         )}
+
+        {/* Cloud Run container */}
         <Box
-          x={18}
-          y={284}
-          w={304}
-          h={56}
-          label="Cloud Run（manual-api）"
-          detail={inExtDeny || inIamDeny ? 'stdout: 0件（コンテナ未到達）' : '✓ 200 OK（stdout に記録あり）'}
-          tone={inExtDeny || inIamDeny ? 'muted' : 'green'}
+          x={20}
+          y={224}
+          w={300}
+          h={54}
+          label={imIntExt || imIamFail ? 'Cloud Run（未到達）' : '✓ Cloud Run（200 OK）'}
+          detail={imIntExt || imIamFail ? 'stdout：0 件' : 'stdout：記録あり'}
+          tone={imIntExt || imIamFail ? 'muted' : 'green'}
         />
       </Plot>
 
-      <p className="plot-intro">
-        次に <strong>裏口の社用車ガレージ（送信＝接続②・③）</strong>。Cloud Run が VPC 内の検索 VM や外部 SaaS へ出るとき、<code>vpc-egress</code> の切替と VPC 側の NAT 追加で「何が変わり、リビジョン番号はどう動くか」を追う。
-      </p>
+      <Intro>
+        {`次に **裏口（接続②・③：送信）**。Cloud Run が VPC 内の検索 VM や外部 SaaS へ出るときに使うのが **Direct VPC Egress** で、専用サブネットから一時プライベート IP を借りて通信する（宛先 VM の Ingress FW は送信元にタグや SA を指定できず、このサブネットの **CIDR** で許可する）。送信先の振り分けには、社内プライベート宛てだけ VPC へ流す **\`private-ranges-only\`**（既定）と、一般外部も含め全送信を VPC へ流す **\`all-traffic\`** の 2 モードがある。\n第 4 週で混同しやすかった **イメージ（\`@sha256\`）とリビジョンの境界** もここで確認する。\`vpc-egress\` 変更は Cloud Run 側の設定なので新リビジョンが作られるが、VPC 側への Cloud NAT 追加ではリビジョンは変わらない。`}
+      </Intro>
+
       <Plot
-        question="Egress と NAT を変えると、通信先とリビジョンはどう動く？"
-        height={434}
+        question="Egress モードと NAT を変えると、通信先とリビジョンはどう動く？"
+        height={328}
         controls={
           <Switch
-            label="送信構成を切替"
-            state={outState}
+            label="設定を切替"
+            state={outMode}
             choices={['private-ranges-only', 'all-traffic（NAT なし）', 'Public NAT 追加']}
           />
         }
         description={
-          isPriv
-            ? 'private-ranges-only（rev-001）では検索VM向け接続2だけ専用サブネット10.50.2.0/26を通り、宛先VMのNIC FWはCIDR許可で通過。外部SaaS向け接続3はVPC非経由の既定経路で到達。'
-            : isAllNoNat
-              ? 'all-trafficへ変えるとイメージ@sha256:a1b2同一のままrev-002が作られる。検索VMは通るが外部SaaS宛てもVPCへ流れNAT不在のため失敗。'
-              : 'VPC側へPublic Cloud NATを追加すると接続3が静的外部IP34.84.20.30で回復。VPC側変更のためCloud Runのリビジョンはrev-002のまま増えない。'
+          omPriv
+            ? 'private-ranges-only（rev-001）。検索VM宛ての接続②のみ専用サブネット10.50.2.0/26を通り到達。外部SaaS宛ての接続③はVPCを通らず直接到達（IP不定）。'
+            : omAllNoNat
+              ? 'all-trafficへ変更すると同一イメージ@sha256:a1b2のままrev-002へ増える。全送信が専用サブネットへ流れるがNATがなく、検索VMは到達する一方、外部SaaSはタイムアウトする。'
+              : 'VPC側へPublic Cloud NATを追加。Cloud Runのリビジョンはrev-002のまま増えず、接続③も固定送信元IP（34.84.20.30）で外部SaaSへ到達回復する。'
         }
         caption={
-          [
-            '検索 VM の Ingress FW で指定できる送信元は専用サブネットの CIDR（10.50.2.0/26）のみです（Cloud Run のタグや SA は指定不可）。固定 IP 不要なら NAT なしで外部 SaaS へ届きます。',
-            'vpc-egress 変更は Cloud Run 実行設定変更なので同じ @sha256:a1b2 のまま rev-002 が作られます。全送信が VPC へ流れるため、NAT 不在では一般外部 SaaS だけ失敗します（Google API 向けも PGA ON 必須）。',
-            'VPC 側の NAT・FW・PGA 変更では Cloud Run の新リビジョンは作られません。rev-002 のまま接続③ が固定 IP 34.84.20.30 で回復します。',
-          ][om]
+          <GuidedText
+            text={
+              omPriv
+                ? '既定の private-ranges-only ではプライベート宛て（接続②）だけ VPC を通り、一般外部（接続③）は VPC を通らず出ていきます（固定 IP にはなりません）。'
+                : omAllNoNat
+                  ? 'all-traffic への変更は Cloud Run のテンプレート変更なので新リビジョン（rev-002）が作られます（イメージ @sha256 は不変）。全送信が VPC へ入るため NAT がないと外部 SaaS は止まります（PGA OFF なら GCS も止まります）。'
+                  : 'Public Cloud NAT の追加は VPC 側の変更なので、リビジョンは rev-002 のまま変わりません。専用サブネット経由で固定 IP 到達が回復します。'
+            }
+          />
         }
       >
-        {/* Cloud Run 本体とリビジョン境界を一体化 */}
-        <rect x={10} y={8} width={320} height={112} rx={10} fill="#d1f4df" stroke="var(--green)" strokeWidth={1.4} />
-        <SubLabel x={22} y={28} align="start" tone="green" bold size={12}>
+        {/* Cloud Run + Revision status */}
+        <rect
+          x={14}
+          y={10}
+          width={312}
+          height={68}
+          rx={10}
+          fill="white"
+          stroke="var(--ink)"
+          strokeWidth={1.4}
+        />
+        <SubLabel x={26} y={30} align="start" size={11.5} bold tone="ink">
           Cloud Run（manual-api・VPC の外）
         </SubLabel>
-        <SubLabel x={22} y={45} align="start" tone="ink" size={10.5} mono>
-          {`vpc-egress=${isPriv ? 'private-ranges-only' : 'all-traffic'}`}
-        </SubLabel>
-        <rect x={18} y={54} width={304} height={58} rx={7} fill="white" stroke="var(--figure-line)" />
-        <SubLabel x={28} y={72} align="start" tone="muted" bold size={10.2} mono>
-          イメージ：@sha256:a1b2（再ビルドなし・不変）
+        <SubLabel x={26} y={48} align="start" size={10} mono tone="muted">
+          イメージ：@sha256:a1b2（不変）
         </SubLabel>
         <rect
-          x={28}
-          y={80}
-          width={92}
-          height={23}
-          rx={5}
-          fill={isAllNoNat ? '#fcf6ea' : '#d1f4df'}
-          stroke={isAllNoNat ? '#825200' : 'var(--green)'}
+          x={26}
+          y={54}
+          width={288}
+          height={18}
+          rx={4}
+          fill={omAllNoNat ? '#d1f4df' : '#f7faf8'}
         />
-        <SubLabel x={74} y={96} tone={isAllNoNat ? 'ink' : 'green'} bold size={11} mono>
-          {isPriv ? 'rev-001' : 'rev-002'}
-        </SubLabel>
-        <SubLabel x={128} y={96} align="start" tone={isAllNoNat ? 'ink' : 'green'} bold size={10.5}>
-          {isPriv ? '初期リビジョン' : isAllNoNat ? 'Egress 変更 → 新版生成' : 'NAT 追加 → リビジョン不変'}
-        </SubLabel>
-
-        {/* 分岐：左＝VPC 経由、右＝VPC 非経由（private-ranges-only のみ） */}
-        <Arrow d="M90 120V160" tone="green" />
-        <SubLabel x={98} y={144} align="start" tone="green" bold size={10.5}>
-          {isPriv ? '接続②（内部宛て）' : '接続②・③（全送信）'}
+        <SubLabel x={170} y={66} size={10} bold tone={omAllNoNat ? 'green' : 'ink'} mono>
+          {omPriv
+            ? 'rev-001 ／ vpc-egress=private-ranges-only'
+            : omAllNoNat
+              ? 'rev-002 へ増加 ／ vpc-egress=all-traffic'
+              : 'rev-002（不変） ／ VPC 側のみ変更'}
         </SubLabel>
 
-        {isPriv && (
+        {/* Arrows out of Cloud Run */}
+        {omPriv ? (
           <>
-            <BlueArrow d="M262 120V354" />
-            <rect x={200} y={132} width={126} height={24} rx={5} fill="#eaf3f7" stroke="#1f5f7a" />
-            <SubLabel x={263} y={148} tone="blue" bold size={10}>
-              接続③ VPC 非経由
+            <Arrow d="M100 78 V116" tone="ink" />
+            <SubLabel x={92} y={102} align="end" size={9.5} tone="muted">
+              接続②のみ
+            </SubLabel>
+            {/* Bypass VPC directly to External SaaS */}
+            <path d="M276 78 V264" fill="none" stroke="var(--green)" strokeWidth={1.8} />
+            <Arrow d="M276 250 V266" tone="green" />
+            <SubLabel x={282} y={142} align="start" size={9.5} bold tone="green">
+              接続③
+            </SubLabel>
+            <SubLabel x={282} y={156} align="start" size={9} tone="muted">
+              VPC 非経由
+            </SubLabel>
+          </>
+        ) : (
+          <>
+            <Arrow d="M170 78 V116" tone="ink" />
+            <SubLabel x={180} y={102} align="start" size={9.5} bold tone="ink">
+              接続②・③（全送信を VPC へ）
             </SubLabel>
           </>
         )}
 
-        {/* VPC 枠 */}
+        {/* VPC dashed zone */}
         <rect
-          x={10}
-          y={160}
-          width={isPriv ? 228 : 320}
-          height={182}
+          x={14}
+          y={116}
+          width={omPriv ? 248 : 312}
+          height={128}
           rx={10}
-          fill="#f4faf6"
-          stroke="var(--green)"
+          fill="#fbfdfb"
+          stroke="#8c9d95"
+          strokeWidth={1.35}
           strokeDasharray="5 4"
         />
-        <SubLabel x={20} y={178} align="start" tone="green" bold size={11}>
+        <SubLabel x={24} y={133} align="start" size={10} bold tone="ink">
           VPC（Direct VPC Egress）
         </SubLabel>
 
-        {/* 専用サブネット */}
+        {/* Dedicated subnet */}
         <Box
-          x={20}
-          y={186}
-          w={isPriv ? 208 : 300}
-          h={44}
+          x={24}
+          y={140}
+          w={omPriv ? 228 : 292}
+          h={38}
           label="専用サブネット 10.50.2.0/26"
-          detail="一時 IP 貸出・他サービスと分離推奨"
           tone="ink"
         />
 
-        {/* 検索 VM へ */}
-        <Arrow d="M90 230V262" tone="green" />
-        <SubLabel x={98} y={250} align="start" tone="green" bold size={9.8}>
-          接続②（別サブネット）
-        </SubLabel>
-        <Box
-          x={20}
-          y={262}
-          w={isPriv ? 208 : 148}
-          h={70}
-          label="検索 VM（:8080）"
-          detail={isPriv ? 'CIDR 10.50.2.0/26 (src-tag不可)' : 'CIDR許可 (src-tag不可)'}
-          tone="green"
-        />
-
-        {/* all-traffic 時の NAT 枠 */}
-        {!isPriv && (
+        {/* Branch to Search VM */}
+        {omPriv ? (
           <>
-            <Arrow d="M250 230V262" tone={isAllWithNat ? 'green' : 'bad'} />
-            <SubLabel x={258} y={250} align="start" tone={isAllWithNat ? 'green' : 'bad'} bold size={10}>
-              接続③
-            </SubLabel>
+            <Arrow d="M138 178 V196" tone="green" />
             <Box
-              x={178}
-              y={262}
-              w={142}
-              h={70}
-              label="Public Cloud NAT"
-              detail={isAllWithNat ? '✓ 34.84.20.30 変換' : '× 未配置で遮断'}
-              tone={isAllWithNat ? 'green' : 'bad'}
+              x={24}
+              y={196}
+              w={228}
+              h={40}
+              label="✓ 検索 VM（:8080）"
+              detail="別サブネット ／ 送信元 CIDR 許可"
+              tone="green"
             />
-            {isAllNoNat ? (
-              <UnreachedLine d="M250 332V356" />
-            ) : (
-              <Arrow d="M250 332V356" tone="green" />
-            )}
+          </>
+        ) : (
+          <>
+            <Arrow d="M92 178 V196" tone="green" />
+            <Box
+              x={24}
+              y={196}
+              w={136}
+              h={40}
+              label="✓ 検索 VM (:8080)"
+              detail="CIDR で許可"
+              tone="green"
+            />
+            <Arrow d="M244 178 V196" tone={omAllNat ? 'ink' : 'bad'} />
+            <Box
+              x={176}
+              y={196}
+              w={140}
+              h={40}
+              label="Public Cloud NAT"
+              detail={omAllNat ? '34.84.20.30' : '× 未配置'}
+              tone={omAllNat ? 'ink' : 'bad'}
+            />
+            {omAllNat ? <Arrow d="M246 236 V266" tone="green" /> : <UnreachedLine d="M246 236 V266" />}
           </>
         )}
 
-        {/* 下段：外部 SaaS */}
+        {/* External SaaS */}
         <Box
           x={14}
-          y={356}
+          y={266}
           w={312}
-          h={66}
-          label="外部パートナー SaaS（一般公開 IP）"
+          h={48}
+          label={omAllNoNat ? '× 外部パートナー SaaS' : '✓ 外部パートナー SaaS'}
           detail={
-            isPriv
-              ? '✓ 既定経路で到達（固定 IP なし・NAT 不要）'
-              : isAllNoNat
-                ? '× NAT 不在のため出口で失敗（タイムアウト）'
-                : '✓ 固定送信元 IP 34.84.20.30 で到達回復'
+            omPriv
+              ? '到達（送信元 IP は固定されない）'
+              : omAllNoNat
+                ? 'タイムアウト（PGA OFF なら GCS も不可）'
+                : '固定送信元 IP 34.84.20.30 で到達'
           }
-          tone={isAllNoNat ? 'bad' : 'green'}
+          tone={omAllNoNat ? 'bad' : 'green'}
         />
       </Plot>
 
-      <p className="plot-intro">
-        最後に、実務で見落としやすい Direct VPC Egress の <strong>サブネット IP 容量</strong>。最低サイズは <code>/26</code>（先頭 2・末尾 2 予約で利用可能 60 IP）だが、最大インスタンス数の <strong>2 倍</strong> を見込む設計目安（16 IP＝<code>/28</code> 単位予約・縮小後も最大 20 分間保持）で考える必要がある。
-      </p>
+      <Intro>
+        {`最後に、Direct VPC Egress 用サブネットの広さだ。最小サイズ \`/26\`（64 IP）は、16 IP の \`/28\` ブロック 4 つ分に相当し、先頭 2・末尾 2 予約を除くと **利用可能 60 IP（枠 14・16・16・14）** になる。\n通常は 1 台 1 IP だが、起動切替や縮小後最大 20 分の保持・\`/28\` 単位の確保による **断片化**（余り枠が別用途へ回りにくくなる現象）で一時的に最大 2 倍程度まで膨らむため、公式の設計目安として **最大インスタンス数の 2 倍** を見込む。旧版を動かしながら新版へ段階切替する **ローリング更新** での試算例を見てみよう。`}
+      </Intro>
+
       <Plot
-        question="/26（利用可能 60 IP）がローリング更新で危なくなる理由は？"
-        height={328}
+        question="定常 12 台とローリング更新（旧 12 ＋ 新 18 台）で、60 IP はどう埋まる？"
+        height={294}
         controls={
           <Switch
-            label="稼働フェーズを切替"
-            state={ipState}
+            label="稼働状態"
+            state={capMode}
             choices={['定常時：12 台', '更新中：旧 12 ＋ 新 18 台']}
           />
         }
         description={
-          isRolling
-            ? '先頭2個と末尾2個が予約された/26（利用可能60 IP）で、Cloud Runローリング更新中に旧12台(24 IP)と新18台(36 IP)の計30台×2=60 IPへ到達。上限いっぱいで/28単位確保による断片化や20分保持の余裕がなく枯渇リスクが高い。'
-            : '先頭2個と末尾2個が予約された/26（利用可能60 IP）で、定常12台×2=24 IPはブロック1(14 IP)とブロック2(10 IP使用+6余り)に収まり、ブロック3・4（計30 IP）に空きがある。'
+          isRoll
+            ? '/26サブネット（利用可能60 IP）を4つの/28ブロック（可14・16・16・14）で示す試算例。2倍目安で旧12台=24 IPがブロック1(14)とブロック2(旧10＋余り6)を占めると、新18台=36 IPはブロック3(16)に入り残り20 IPがブロック4(枠14)に収まらず6 IP不足となる。'
+            : '定常12台（2倍目安で24 IP）。4つの/28ブロックのうちブロック1(14)とブロック2(10)を使用。全体の空きは36 IP、うち未使用の/28ブロック（ブロック3・4）は30 IPで余裕がある。'
         }
         caption={
-          isRolling
-            ? '切替中は設計目安 2 倍で (12+18)×2 = 60 IP となり /26 の利用可能上限いっぱいです。さらに /28（16 IP）単位の確保で断片化（余り枠）が生じたり縮小後最大 20 分の保持が重なると枠不足で枯渇リスクが高くなるため、/25 や /24 を検討します（図はブロック 2 に 6 IP の余り枠が生じた一例）。'
-            : '定常 12 台なら設計目安の 2 倍で 24 IP（ブロック 1 の 14 IP ＋ ブロック 2 の 10 IP）を消費し、残 2 ブロック（30 IP）に余裕があります。ただし更新時の重複を見込まずに /26 にすると後から枯渇します。'
+          <GuidedText
+            text={
+              isRoll
+                ? '合計 30 台 × 2 倍目安 ＝ 60 IP で利用可能枠の上限に達します。/28（16 IP）単位の確保による断片化（余り 6 IP が新版へ回らない試算例）や縮小後最大 20 分の保持が重なると枯渇するため、余裕のある /25 や /24 を検討します。'
+                : '定常 12 台（24 IP 目安）なら空き計 36 IP（うち丸ごと空いた /28 ブロックが 30 IP）あり余裕です。切替時の同時稼働分と 20 分保持を見込まず /26 にすると更新時に詰まりやすくなります。'
+            }
+          />
         }
       >
-        <rect x={12} y={10} width={316} height={224} rx={10} fill="white" stroke={isRolling ? 'var(--bad)' : 'var(--green)'} strokeWidth={1.5} />
-        <SubLabel x={22} y={30} align="start" tone="ink" bold size={10.2}>
-          Direct VPC /26（固定予約4・可60 IP・/28単位確保）
+        <SubLabel x={170} y={18} size={10.5} bold tone="ink">
+          Direct VPC /26 ＝ 4 つの /28 ブロック（利用可能 60 IP）
         </SubLabel>
-        <SubLabel x={22} y={48} align="start" tone={isRolling ? 'bad' : 'green'} bold size={10.2} mono>
-          {isRolling ? '目安 1台×2 IP：旧24＋新36 = 60 IP（断片化例）' : '目安 1台×2 IP：定常12台×2 = 24 IP（2ブロック確保）'}
+        <SubLabel x={170} y={35} size={9.8} tone="muted">
+          {isRoll
+            ? '試算例（2 倍目安）：旧 12 台(24) ＋ 新 18 台(36) ＝ 60 上限'
+            : '試算例（2 倍目安）：定常 12 台 × 2 ＝ 24 IP 目安'}
         </SubLabel>
 
-        {/* 4 つの /28（16 IP）ブロック（先頭 2・末尾 2 予約を Part 1 と一致、役割別に色分け） */}
+        {/* 4 clean rows with truthful proportional gauges (100% = full track width 124px) */}
         {[
           {
-            idx: 0,
-            title: 'ブロック 1（/28）',
-            cap: '先頭予約2＋可14 IP',
-            kind: isRolling ? 'alloc' : 'ok',
-            label: isRolling ? '旧割当 14 IP（満杯）' : '使用中 14 IP',
-          },
-          {
             idx: 1,
-            title: 'ブロック 2（/28）',
-            cap: '利用可能 16 IP',
-            kind: isRolling ? 'frag' : 'ok',
-            label: isRolling ? '旧10＋余り6（断片化）' : '使用 10＋確保余り 6',
+            y: 48,
+            capLabel: '枠 14（先頭2予約）',
+            status: '旧 14 / 14（満杯）',
+            ratio: 1,
+            barColor: '#86c8a0',
+            tone: 'ink' as const,
           },
           {
             idx: 2,
-            title: 'ブロック 3（/28）',
-            cap: '利用可能 16 IP',
-            kind: isRolling ? 'alloc' : 'free',
-            label: isRolling ? '新割当 16 IP（満杯）' : '空き（16 IP 可）',
+            y: 94,
+            capLabel: '枠 16',
+            status: isRoll ? '旧 10 / 16（余り 6 断片化）' : '旧 10 / 16（空き 6）',
+            ratio: 10 / 16,
+            barColor: '#86c8a0',
+            tone: 'ink' as const,
           },
           {
             idx: 3,
-            title: 'ブロック 4（/28）',
-            cap: '可14 IP＋末尾予約2',
-            kind: isRolling ? 'short' : 'free',
-            label: isRolling ? '新20必要・枠14(6不足!)' : '空き（14 IP 可）',
+            y: 140,
+            capLabel: '枠 16',
+            status: isRoll ? '新 16 / 16（満杯）' : '空き 16 / 16',
+            ratio: isRoll ? 1 : 0,
+            barColor: '#7fb3d5',
+            tone: isRoll ? ('ink' as const) : ('muted' as const),
           },
-        ].map((b) => {
-          const col = b.idx % 2;
-          const row = Math.floor(b.idx / 2);
-          const x = 22 + col * 152;
-          const y = 62 + row * 80;
-          const fill =
-            b.kind === 'short'
-              ? '#ffebe4'
-              : b.kind === 'frag'
-                ? '#fcf6ea'
-                : b.kind === 'alloc'
-                  ? '#eaf3f7'
-                  : b.kind === 'ok'
-                    ? '#d1f4df'
-                    : '#f7faf8';
-          const stroke =
-            b.kind === 'short'
-              ? 'var(--bad)'
-              : b.kind === 'frag'
-                ? '#825200'
-                : b.kind === 'alloc'
-                  ? '#1f5f7a'
-                  : b.kind === 'ok'
-                    ? 'var(--green)'
-                    : 'var(--figure-line)';
-          const textTone: 'bad' | 'blue' | 'green' | 'ink' | 'muted' =
-            b.kind === 'short'
-              ? 'bad'
-              : b.kind === 'frag'
-                ? 'ink'
-                : b.kind === 'alloc'
-                  ? 'blue'
-                  : b.kind === 'ok'
-                    ? 'green'
-                    : 'muted';
+          {
+            idx: 4,
+            y: 186,
+            capLabel: '枠 14（末尾2予約）',
+            status: isRoll ? '× 新 20 必要 → 6 不足' : '空き 14 / 14',
+            ratio: isRoll ? 1 : 0,
+            barColor: '#e28b78',
+            tone: isRoll ? ('bad' as const) : ('muted' as const),
+          },
+        ].map((row) => {
+          const trackW = 132;
+          const fillW = Math.round(trackW * row.ratio);
           return (
-            <g key={b.title}>
+            <g key={row.idx}>
               <rect
-                x={x}
-                y={y}
-                width={144}
-                height={68}
-                rx={8}
-                fill={fill}
-                stroke={stroke}
-                strokeDasharray={b.kind === 'free' ? '4 4' : undefined}
+                x={14}
+                y={row.y}
+                width={312}
+                height={38}
+                rx={7}
+                fill={row.tone === 'bad' ? '#ffebe4' : 'white'}
+                stroke={row.tone === 'bad' ? 'var(--bad)' : '#8c9d95'}
+                strokeWidth={row.tone === 'bad' ? 1.6 : 1.1}
               />
-              <SubLabel x={x + 72} y={y + 22} tone={textTone} bold size={11.5}>
-                {b.title}
+              <SubLabel x={24} y={row.y + 16} align="start" size={10} bold tone={row.tone === 'bad' ? 'bad' : 'ink'}>
+                ブロック {row.idx}（/28）
               </SubLabel>
-              <SubLabel x={x + 72} y={y + 40} tone="muted" size={9.8} mono>
-                {b.cap}
+              <SubLabel x={24} y={row.y + 30} align="start" size={8.8} tone="muted">
+                {row.capLabel}
               </SubLabel>
-              <SubLabel x={x + 72} y={y + 58} tone={textTone} bold size={10.5}>
-                {b.label}
+
+              {/* Status text above proportional bar */}
+              <SubLabel
+                x={316}
+                y={row.y + 14}
+                align="end"
+                size={9.3}
+                bold={row.tone === 'bad' || row.ratio > 0}
+                tone={row.tone === 'bad' ? 'bad' : row.ratio > 0 ? 'ink' : 'muted'}
+              >
+                {row.status}
               </SubLabel>
+
+              {/* Dedicated proportional gauge track */}
+              <rect x={184} y={row.y + 21} width={trackW} height={9} rx={4.5} fill="#edf2ef" stroke="#cad6cf" strokeWidth={0.8} />
+              {fillW > 0 && <rect x={184} y={row.y + 21} width={fillW} height={9} rx={4.5} fill={row.barColor} />}
             </g>
           );
         })}
 
+        {/* Bottom summary with explicit transparent arithmetic */}
         <Box
-          x={12}
-          y={248}
-          w={316}
-          h={66}
-          label={isRolling ? '× /26 は上限 60 IP・断片化で枯渇リスク高' : '✓ 定常時は余裕あり（残 30 IP 空き）'}
+          x={14}
+          y={236}
+          w={312}
+          h={48}
+          label={isRoll ? '× /26 は枯渇リスク高 → /25・/24 を検討' : '✓ 定常時は余裕（空き計 36 IP）'}
           detail={
-            isRolling
-              ? '縮小後最大 20 分保持 → /25・/24 を検討'
-              : '専用分離（粒度）とサイズ（容量）を分けて設計'
+            isRoll
+              ? '断片化・縮小後 20 分保持を含めて余裕設計する'
+              : 'うち丸ごと未使用の /28 ブロック（3・4）は 30 IP'
           }
-          tone={isRolling ? 'bad' : 'green'}
+          tone={isRoll ? 'bad' : 'green'}
         />
       </Plot>
     </div>
