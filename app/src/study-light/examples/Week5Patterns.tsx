@@ -1222,7 +1222,7 @@ export function VpcSubnetCidrViz() {
       <CidrSplitFig />
       <Lead>
         {
-          'この 2 進数の境界は、あとからサブネットを拡張するときにそのまま効いてきます。また、どのサイズでも **先頭 2 個と末尾 2 個の計 4 個** は Google Cloud が予約するため、VM には割り当てられません。'
+          'この 2 進数の境界は、あとからサブネットを拡張するときの条件にそのまま影響します。また、どのサイズでも **先頭 2 個と末尾 2 個の計 4 個** は Google Cloud が予約するため、VM には割り当てられません。'
         }
       </Lead>
       <ExpandFig />
@@ -1381,9 +1381,9 @@ function FirewallFig() {
       }
       note={
         tie
-          ? 'ファイアウォールは送信元範囲の狭さではなく、優先度番号が小さいルールを先に採用します。同じ番号なら **拒否（DENY）が許可（ALLOW）に勝ちます**。パケットは VM-B の NIC 境界で静かに破棄されるため、VM-A には応答がなく `timeout` になります。'
+          ? 'ファイアウォールは送信元範囲の狭さではなく、優先度番号が小さいルールを先に採用します。同じ番号なら **拒否（DENY）が許可（ALLOW）より優先されます**。パケットは VM-B の NIC で静かに破棄されるため、VM-A には応答がなく `timeout` になります。'
           : pass
-            ? '優先度番号の小さい許可（`1000`）が勝って VM-B に届きます。応答パケットは VM-A の受信ルールに許可がなくても戻れます。ファイアウォールが許可済みの接続状態を記憶しているためで、これを **ステートフル** と呼びます。'
+            ? '優先度番号の小さい許可（`1000`）が採用されて VM-B に届きます。応答パケットは VM-A の受信ルールに許可がなくても戻れます。ファイアウォールが許可済みの接続状態を記憶しているためで、これを **ステートフル** と呼びます。'
             : '同じ 2 台の間でも、VM-B から新しく始めた接続は応答パケットではありません。VM-A の NIC で新規受信として審査され、許可ルールがないため暗黙の拒否（優先度 `65535`）で遮断されます。'
       }
     >
@@ -1493,7 +1493,7 @@ function FirewallFig() {
           live={!reverse}
           rules={[
             { pri: 1000, act: '許可', from: 'tag: app', port: '8080', win: pass },
-            { pri: tie ? 1000 : 1200, act: '拒否', from: '10.10.0.0/16', port: '8080', win: tie, badge: '同順位勝ち' },
+            { pri: tie ? 1000 : 1200, act: '拒否', from: '10.10.0.0/16', port: '8080', win: tie, badge: '同順位優先' },
             { pri: 65535, act: '拒否', from: 'すべて', port: 'すべて' },
           ]}
         />
@@ -1568,7 +1568,7 @@ function IapFig() {
   ][cut];
   const notes = [
     'パブリック IP も踏み台 VM も置かずに SSH できます。4 条件はそれぞれ役割が異なり、1 つを強めても他の代わりにはなりません。VM にサービスアカウントが付いている場合は、操作者にその SA への `actAs` 権限も必要です。',
-    '最初の関所は **IAM** です。`roles/iap.tunnelResourceAccessor` がないと、VPC へ入る前に IAP で拒否（`4033`）されます。ファイアウォールを開けても通りません。',
+    '最初の審査は **IAM** です。`roles/iap.tunnelResourceAccessor` がないと、VPC へ入る前に IAP で拒否（`4033`）されます。ファイアウォールを開けても通りません。',
     'VM の NIC から見た送信元は手元の PC ではなく、IAP の範囲 `35.235.240.0/20` です。ここから `tcp:22` を許可する Ingress ルールが必須で、IAM 権限があってもファイアウォールは迂回できません。',
     'ファイアウォールは通過していますが、VM 内の `22` 番ポートで `sshd` が待ち受けていません。IAP からは FW 遮断時と同じエラーコード `4003` が返るため、FW と合わせて VM 側の待ち受けも切り分けます。',
     '`sshd` までは到達し、最後の OS ログイン認証で止まっています。OS Login 構成なら `roles/compute.osLogin` などのロールと `enable-oslogin=TRUE` を確認します。',
@@ -1672,7 +1672,7 @@ export function RouteFirewallStatefulViz() {
       <RouteFig />
       <Lead>
         {
-          '次は VPC ファイアウォールです。ネットワークの中央に 1 つ立っているのではなく、**各 VM のネットワーク口（NIC）ごと** に働きます。カスタムルールを作らなくても、受信は全拒否・送信は全許可という 2 つの暗黙ルールが最初から入っています（優先度 `65535`）。\nまた、一度許可された接続の応答パケットは逆方向ルールなしで自動的に戻る **ステートフル** な仕組みです。条件を切り替えて、同順位の勝敗と応答・新規接続の違いを確かめます。'
+          '次は VPC ファイアウォールです。ネットワークの中央に 1 つ立っているのではなく、**各 VM のネットワークインターフェース（NIC）ごと** に働きます。カスタムルールを作らなくても、受信は全拒否・送信は全許可という 2 つの暗黙ルールが最初から入っています（優先度 `65535`）。\nまた、一度許可された接続の応答パケットは逆方向ルールなしで自動的に戻る **ステートフル** な仕組みです。条件を切り替えて、同じ優先度のときの優先順位と応答・新規接続の違いを確かめます。'
         }
       </Lead>
       <FirewallFig />
@@ -1867,8 +1867,8 @@ function PgaNatFig() {
   const live = pgaOn || natOn;
   const note = natOn
     ? pgaOn
-      ? 'Cloud Storage へは PGA 経由、外部サービスへは Cloud NAT 経由で届きます。なお Cloud Router は NAT 設定を配布するコントロールプレーンであり、実パケットは通過しません。サブネットの PGA 設定も ON なので、後から NAT を削除しても Cloud Storage 通信は維持されます。'
-      : 'サブネットの PGA 設定は OFF のままでも、Public Cloud NAT が稼働している間は実効上 PGA が自動で有効になります。Cloud Storage 宛ては NAT で変換されず Google 内部網を通りますが、NAT を削除すると自動有効分も一緒に消えます（Cloud Router は設定配布のみで、実パケットは通りません）。'
+      ? 'Cloud Storage へは PGA 経由、外部サービスへは Cloud NAT 経由で届きます。なお Cloud Router は NAT 設定を配布するコントロールプレーンであり、パケット自体は通過しません。サブネットの PGA 設定も ON なので、後から NAT を削除しても Cloud Storage 通信は維持されます。'
+      : 'サブネットの PGA 設定は OFF のままでも、Public Cloud NAT が稼働している間は実効上 PGA が自動で有効になります。Cloud Storage 宛ては NAT で変換されず Google 内部網を通りますが、NAT を削除すると自動有効分も一緒に消えます（Cloud Router は設定配布のみで、パケット自体は通りません）。'
     : pgaOn
       ? '宛先が Cloud Storage や BigQuery などの Google API だけなら、サブネットの **PGA**（Private Google Access）を ON にするだけで届きます。Cloud NAT は不要で、一般インターネットへの不要な出口を開かずに済みます。'
       : '外部 IP がなく PGA も NAT もないため、どちらの宛先にも届きません。Cloud Storage は VPC の外側にある Google API なので、IAM ロールが揃っていても通信経路が成立しません。';
@@ -1913,7 +1913,7 @@ function PgaNatFig() {
         </T>
         <path d="M114 98H324" stroke="#dae3dd" />
         <T x={114} y={118} s={13.5}>
-          いま効いている PGA
+          実際に有効な PGA
         </T>
         <T x={324} y={118} s={14} b a="end" tone={live ? 'green' : 'muted'}>
           {live ? 'ON' : 'OFF'}
@@ -2067,7 +2067,7 @@ export function PgaCloudNatViz() {
       <NatFig />
       <Lead>
         {
-          '宛先が Google API だけなら、サブネット単位の設定である **PGA**（Private Google Access）で Google 内部網のまま届きます。なお、Public Cloud NAT が稼働している間は実効上 PGA が自動で有効になり、Cloud Router は NAT 設定を配布するだけで実パケットは通過しません。PGA と Cloud NAT の組み合わせを切り替えて、届く先の変化を確かめます。'
+          '宛先が Google API だけなら、サブネット単位の設定である **PGA**（Private Google Access）で Google 内部網のまま届きます。なお、Public Cloud NAT が稼働している間は実効上 PGA が自動で有効になり、Cloud Router は NAT 設定を配布するだけでパケット自体は通過しません。PGA と Cloud NAT の組み合わせを切り替えて、届く先の変化を確かめます。'
         }
       </Lead>
       <PgaNatFig />
@@ -2107,7 +2107,7 @@ function InboundFig() {
             ? '**Ingress** は「どの経路から来たか」、**IAM** は「誰が呼んだか」を審査します。経路が許可されても `roles/run.invoker` がなければ `403` で止まります。'
             : vpc
               ? '同一 VPC の VM から呼ぶときも、VPC 内部から直接コンテナへ届くのではなく入口の Google Frontend を経由します。外部 IP のない VM からは、サブネットの PGA が有効になっている必要があります（Part 3）。'
-              : 'Cloud Run の受信は入口の 2 関所（Ingress と IAM）で決まります。VPC ファイアウォールは VM の NIC 境界にある仕組みであり、Cloud Run の受信には効きません。'
+              : 'Cloud Run の受信は入口の 2 段階（Ingress と IAM）で決まります。VPC ファイアウォールは VM の NIC で評価される仕組みであり、Cloud Run の受信には適用されません。'
       }
     >
       <Map

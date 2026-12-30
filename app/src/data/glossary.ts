@@ -1380,7 +1380,7 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     analogy:
       '郵便局の仕分け表。「東京都全域は A 行き」「東京都港区は B 行き」の両方に当てはまる宛先なら、より詳しい住所（狭い範囲）の B 行きが優先される。',
     examPoint:
-      '適用可能な同種のカスタム静的ルート同士は、優先度番号より先に「最長プレフィックス一致（より狭い範囲）」で選ばれ、同じプレフィックス長なら優先度番号が小さい方が勝つ。また「ルートがあること」と「外部 IP なし VM が外へ出て戻れること」は別問題。',
+      '適用可能な同種のカスタム静的ルート同士は、優先度番号より先に「最長プレフィックス一致（より狭い範囲）」で選ばれ、同じプレフィックス長なら優先度番号が小さい方が優先される。また「ルートがあること」と「外部 IP なし VM が外へ出て戻れること」は別問題。',
     relatedIds: ['vpc-subnet-cidr', 'private-google-access', 'cloud-nat'],
   },
   {
@@ -1391,9 +1391,9 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     lessons: ['w05-p0', 'w05-p2', 'w05-p4'],
     aliases: ['ファイアウォール', 'FW', '暗黙ルール', 'ステートフル', 'ネットワークタグ', 'ターゲットSA'],
     summary:
-      'VPC レベルで定義し、各 VM のネットワークインターフェース（NIC）で分散評価されるステートフルなパケット制御。すべての VPC に優先度 `65535` の暗黙ルール（Ingress 全拒否・Egress 全許可、削除不可）があり、優先度番号が小さいルール（`0〜65534`）が先に効く。同順位では DENY が ALLOW に勝つ。',
+      'VPC レベルで定義し、各 VM のネットワークインターフェース（NIC）で分散評価されるステートフルなパケット制御。すべての VPC に優先度 `65535` の暗黙ルール（Ingress 全拒否・Egress 全許可、削除不可）があり、優先度番号が小さいルール（`0〜65534`）が先に適用される。同じ優先度では DENY が ALLOW より優先される。',
     analogy:
-      'ビルの中央に 1 つだけある関所ではなく、各部屋のドア（VM の NIC）ごとに置かれた入退室ガードマン。許可して入れた相手への返答は自動で通すが、相手からの新規入室は別の審査になる。',
+      'ビルの中央に 1 つだけある壁ではなく、各部屋のドア（VM の NIC）ごとに置かれた入退室の門番。許可して入れた相手への返答は自動で通すが、相手からの新規入室は別の審査になる。',
     examPoint:
       '送信元タグ／ターゲットタグ／送信元 SA／ターゲット SA の 4 つを区別する（送信元タグ・送信元 SA は同一 VPC 内の Ingress のみ対応、タグと SA は同一ルール併用不可）。FW の SA 指定は VM に紐づく身元での識別であり、HTTP の Bearer トークン検証ではない。またカスタム VPC には `default-allow-internal` は自動作成されない。',
     relatedIds: ['dns-tcp-http-layer', 'iap-tcp-forwarding', 'direct-vpc-egress'],
@@ -1440,7 +1440,7 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     analogy:
       '複数社員の内線（プライベート IP）を会社の代表番号（パブリック IP）へ付け替えて社外へ発信する電話交換機。通話中の返答は元の内線へ戻るが、社外から代表番号へ新規にかけても特定の内線には直接繋がらない。',
     examPoint:
-      '送信専用であり、外部からの未承諾の新規接続（Webhook 等）は受けられない。相手先が送信元 IP 許可リストを求める場合は静的外部 IP を手動割り当てする。適用サブネットでは実効上の PGA が自動有効になる（Google API 向けは NAT 非経由）ため、もともと PGA OFF の環境から NAT を削除する前はサブネットの PGA 設定を確認する。削除時は手動予約した静的外部 IP も別途解放しないと未使用課金が続く。',
+      '送信専用であり、外部からの新規接続（Webhook など）は受けられない。相手先が送信元 IP 許可リストを求める場合は静的外部 IP を手動割り当てする。適用サブネットでは実効上の PGA が自動有効になる（Google API 向けは NAT 非経由）ため、もともと PGA OFF の環境から NAT を削除する前はサブネットの PGA 設定を確認する。削除時は手動予約した静的外部 IP も別途解放しないと未使用課金が続く。',
     relatedIds: ['private-google-access', 'direct-vpc-egress', 'dns-tcp-http-layer'],
   },
   {
@@ -1455,7 +1455,7 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     analogy:
       'ビルの正面玄関で「一般来客も通す（all）」か「社内連絡通路からの来客だけ通す（internal）」かを決める受付ルール。通過した後に社員証（IAM）を確認する。',
     examPoint:
-      'VPC ファイアウォールは Cloud Run の受信には効かない。Ingress 拒否は条件によって 404 を返すことがあり、`internal` を通過しても認証が必要なサービスなら別途 IAM（`roles/run.invoker`）が必須。',
+      'VPC ファイアウォールは Cloud Run の受信には適用されない。Ingress 拒否は条件によって 404 を返すことがあり、`internal` を通過しても認証が必要なサービスなら別途 IAM（`roles/run.invoker`）が必須。',
     relatedIds: ['direct-vpc-egress', 'run-invoker', 'private-google-access'],
   },
   {
@@ -1470,7 +1470,7 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     analogy:
       '正面受付（Google Frontend）とは別に、Cloud Run の裏口から社内専用道路（VPC サブネット）へ社用車を乗り入れさせる専用出口。',
     examPoint:
-      '宛先 VM の Ingress FW で Cloud Run を許可するとき、送信元に指定できるのはサブネット CIDR のみ（Cloud Run のタグや SA は非対応）。また `all-traffic` で一般外部へ出るには、代替の外部送信プロキシ等がない VPC 構成では Public Cloud NAT が必要。Egress 設定変更は同一イメージのまま新リビジョンを作り、削除後のサブネット削除は 1〜2 時間待つ場合がある。',
+      '宛先 VM の Ingress FW で Cloud Run を許可するとき、送信元に指定できるのはサブネット CIDR のみ（Cloud Run のタグや SA は非対応）。また `all-traffic` で一般外部へ出るには、別途プロキシなどを置かない一般的な VPC 構成では Public Cloud NAT が必要。Egress 設定変更は同一イメージのまま新リビジョンを作り、削除後のサブネット削除は 1〜2 時間待つ場合がある。',
     relatedIds: ['cloud-run-ingress', 'cloud-nat', 'vpc-subnet-cidr', 'revision'],
   },
 ];
