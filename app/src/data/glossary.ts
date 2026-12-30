@@ -1346,9 +1346,9 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     lessons: ['w05-p0', 'w05-p1', 'w05-p2'],
     aliases: ['IPアドレス', 'CIDR', 'RFC 1918', 'プライベートIP', 'パブリックIP', '/24', '/26', '/32', '0.0.0.0/0'],
     summary:
-      'IPv4 は 8 ビット（`0〜255`）× 4 区切り（4 オクテット）＝32 ビットの住所。インターネット全体で一意な「パブリック IP」と、社内や VPC 内部で自由に使える「プライベート IP（RFC 1918：`10.0.0.0/8` 等）」に分かれる。CIDR 表記の `/N` は上位 N ビットが固定で残り `32 - N` ビットが可変であることを表す（`/16`＝第 1・第 2 オクテット固定で 65,536 個、`/24`＝第 1〜第 3 オクテット固定で 256 個、`/26`＝64 個、`/32`＝1 個の IPv4 アドレス、`0.0.0.0/0`＝全 IPv4 アドレスとの一致）。',
+      'IPv4 は 8 ビット（`0〜255`）× 4 区切り（4 オクテット）＝32 ビットのアドレス。インターネット全体で一意な「パブリック IP」と、社内や VPC 内部で自由に使える「プライベート IP（RFC 1918：`10.0.0.0/8` 等）」に分かれる。CIDR 表記の `/N` は上位 N ビットが固定で残り `32 - N` ビットが可変であることを表す（`/16`＝第 1・第 2 オクテット固定で 65,536 個、`/24`＝第 1〜第 3 オクテット固定で 256 個、`/26`＝64 個、`/32`＝1 個の IPv4 アドレス、`0.0.0.0/0`＝全 IPv4 アドレスとの一致）。',
     analogy:
-      'パブリック IP は世界中から郵便が届く住所、プライベート IP は自社ビルの中だけで通じる内線番号。`/24` や `/26` は「どの番地からどの番地までを一区画として確保するか」の区画幅。',
+      'パブリック IP は世界中から郵便が届く住所、プライベート IP は自社ビルの中だけで通じる内線番号。`/24` や `/26` は「どの番号からどの番号までを 1 つの区画として確保するか」の区画幅。',
     examPoint:
       '`0.0.0.0/0` は「すべての IPv4 アドレスに一致する範囲」を意味するだけで、インターネット到達を保証するものではない。また `/26`→`/25` のように拡張するときは CIDR の 2 進数境界に従う。',
     relatedIds: ['vpc-subnet-cidr', 'vpc-routes', 'cloud-nat'],
@@ -1365,7 +1365,7 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     analogy:
       '同じ会社（グローバル VPC）の東京支社（リージョン）に割り当てた内線番号ブロック。番号帯の最初 2 つと最後 2 つは交換機用に予約され、社員へは間の番号を配る。',
     examPoint:
-      '本番環境では将来のオンプレミス接続や VPC ピアリングでの IP 重複を防ぐためカスタムモードが推奨される。また `10.10.1.0/24` を `/23` へ広げると左側の `10.10.0.0/23` を取り込むなど、CIDR 境界と隣接衝突に注意する。',
+      '本番環境では将来のオンプレミス接続や VPC ピアリングでの IP 重複を防ぐためカスタムモードが推奨される。また `10.10.1.0/24` を `/23` へ広げると手前側を含んだ `10.10.0.0/23` になるなど、CIDR 境界と隣接衝突に注意する。',
     relatedIds: ['vpc', 'cidr-ip-address', 'direct-vpc-egress'],
   },
   {
@@ -1393,7 +1393,7 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     summary:
       'VPC レベルで定義し、各 VM のネットワークインターフェース（NIC）で分散評価されるステートフルなパケット制御。すべての VPC に優先度 `65535` の暗黙ルール（Ingress 全拒否・Egress 全許可、削除不可）があり、優先度番号が小さいルール（`0〜65534`）が先に適用される。同じ優先度では DENY が ALLOW より優先される。',
     analogy:
-      'ビルの中央に 1 つだけある壁ではなく、各部屋のドア（VM の NIC）ごとに置かれた入退室の門番。許可して入れた相手への返答は自動で通すが、相手からの新規入室は別の審査になる。',
+      'ネットワークの中央に 1 台だけある装置ではなく、各 VM の NIC ごとに配置されたパケット検査機能。許可した接続に対する応答は自動で通すが、相手からの新規接続は別の審査になる。',
     examPoint:
       '送信元タグ／ターゲットタグ／送信元 SA／ターゲット SA の 4 つを区別する（送信元タグ・送信元 SA は同一 VPC 内の Ingress のみ対応、タグと SA は同一ルール併用不可）。FW の SA 指定は VM に紐づく身元での識別であり、HTTP の Bearer トークン検証ではない。またカスタム VPC には `default-allow-internal` は自動作成されない。',
     relatedIds: ['dns-tcp-http-layer', 'iap-tcp-forwarding', 'direct-vpc-egress'],
@@ -1408,7 +1408,7 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     summary:
       'VM に外部 IP や踏み台サーバーを付けずに、Google の Identity-Aware Proxy を経由して SSH（`tcp:22`）などの TCP 接続を安全にトンネルする仕組み。',
     analogy:
-      '外部玄関（パブリック IP）を塞いだまま、本人確認付きの専用地下通路（IAP）を通して管理室へ入る運用。',
+      'パブリック IP を公開せず、IAM による本人確認を通過した運用者だけを Google 管理の安全な経路（IAP）経由で VM へ通す運用。',
     examPoint:
       '成功には ① 利用者が IAP トンネルを開く IAM（`roles/iap.tunnelResourceAccessor`）、② 送信元 `35.235.240.0/20` → `tcp:22` の Ingress FW、③ VM 側の `sshd` 待ち受け（`tcp:22`）、④ OS ログイン認証（OS Login 権限＋VM に SA が紐づく場合は操作者へ `actAs`、または SSH 鍵）、の 4 条件がすべて必要。',
     relatedIds: ['vpc-firewall', 'iam', 'dns-tcp-http-layer'],
@@ -1423,7 +1423,7 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     summary:
       '外部 IP のない VM が、Google 内部ネットワークのまま Google API（Cloud Storage・BigQuery・Artifact Registry・`internal` 設定の Cloud Run 等）へ到達できるようにするサブネット単位の機能設定。独立したゲートウェイ装置ではない。',
     analogy:
-      '外線契約（外部 IP や NAT）をしていない内線電話から、Google 社内専用ダイヤル（Google API）だけには直接掛けられるようにするフロア単位の設定スイッチ。',
+      '外部 IP や NAT を持たないプライベート VM から、Google API だけには Google 内部ネットワーク経由で直接アクセスできるようにするサブネット単位の設定。',
     examPoint:
       '通常 `0.0.0.0/0 → default-internet-gateway` 等のルートを使うが、通信は Google 網内に留まる。さらにサブネット範囲に Public Cloud NAT を設定すると PGA は自動で有効化され、Google API 向け通信は NAT 変換されず PGA 経路を通る（もともと PGA OFF だったサブネットから NAT を削除する際は、事前にサブネットの PGA を明示的に ON にして確認する）。',
     relatedIds: ['cloud-nat', 'vpc-routes', 'cloud-run-ingress'],
@@ -1468,7 +1468,7 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     summary:
       'Cloud Run のコンテナから VPC 内のプライベートリソース（VM や内部 DB など）へ直接送信するための仕組み。VPC サブネット（最低 `/26`）から一時プライベート IP を借りて通信する。`private-ranges-only`（既定）ではプライベート宛先のみ VPC へ流し、`all-traffic` では一般公開 IP 宛ても含め全送信を VPC へ流す。',
     analogy:
-      '正面受付（Google Frontend）とは別に、Cloud Run の裏口から社内専用道路（VPC サブネット）へ社用車を乗り入れさせる専用出口。',
+      '外部からのリクエストを受ける正面入口（Google Frontend）とは別に、Cloud Run から VPC サブネットへ直接接続するための送信専用経路。',
     examPoint:
       '宛先 VM の Ingress FW で Cloud Run を許可するとき、送信元に指定できるのはサブネット CIDR のみ（Cloud Run のタグや SA は非対応）。また `all-traffic` で一般外部へ出るには、別途プロキシなどを置かない一般的な VPC 構成では Public Cloud NAT が必要。Egress 設定変更は同一イメージのまま新リビジョンを作り、削除後のサブネット削除は 1〜2 時間待つ場合がある。',
     relatedIds: ['cloud-run-ingress', 'cloud-nat', 'vpc-subnet-cidr', 'revision'],

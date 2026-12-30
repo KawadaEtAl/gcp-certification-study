@@ -501,7 +501,7 @@ function ConnectionMapWide() {
         経路
       </T>
       <T x={516} y={320} s={14.5} b tone="green">
-        ✓ 道あり
+        ✓ あり
       </T>
 
       <rect x="146" y="184" width="68" height="27" rx="13.5" fill="#fff" stroke={GREEN} strokeWidth="1.6" />
@@ -645,7 +645,7 @@ function ConnectionMapNarrow() {
         経路
       </T>
       <T x={266} y={405} s={14} b tone="green" a="end">
-        ✓ 道あり
+        ✓ あり
       </T>
     </Map>
   );
@@ -653,8 +653,8 @@ function ConnectionMapNarrow() {
 
 type LaneKind = 'route' | 'allow' | 'listen';
 const lanes: { kind: LaneKind; name: string; back: string; code: string }[] = [
-  { kind: 'route', name: '経路がない', back: '返事なし', code: 'timeout' },
-  { kind: 'allow', name: '許可がない', back: '返事なし', code: 'timeout' },
+  { kind: 'route', name: '経路がない', back: '応答なし', code: 'timeout' },
+  { kind: 'allow', name: '許可がない', back: '応答なし', code: 'timeout' },
   { kind: 'listen', name: '待ち受けがない', back: 'すぐ断られる', code: 'connection refused' },
 ];
 /* 1 行分の道。cy は道の中心、x0 から順に Cloud Run・道・門・部屋を置く。 */
@@ -819,7 +819,7 @@ const stageHeads: { name: string; art: ArtName; what: string }[] = [
 ];
 type Step = 'ok' | 'no' | 'none';
 const stageRows: { seen: string; sub: string; steps: Step[] }[] = [
-  { seen: 'timeout', sub: '返事なし', steps: ['ok', 'no', 'none', 'none'] },
+  { seen: 'timeout', sub: '応答なし', steps: ['ok', 'no', 'none', 'none'] },
   { seen: 'connection refused', sub: 'すぐ断られる', steps: ['ok', 'no', 'none', 'none'] },
   { seen: '403 / 404', sub: 'エラー応答が届く', steps: ['ok', 'ok', 'ok', 'no'] },
   { seen: '200', sub: '結果が届く', steps: ['ok', 'ok', 'ok', 'ok'] },
@@ -924,7 +924,7 @@ function VpcScopeFig() {
   const X = (n: number) => 24 + (310 * n) / 256;
   return (
     <Fig
-      title="東京と米国の VM を、社内網とぶつからずにつなぐには？"
+      title="東京と米国の VM を、社内網と重複せずにつなぐには？"
       controls={<Pick label="VPC の作り方" choices={['カスタムモード', '自動モード']} state={mode} />}
       note={
         auto
@@ -940,7 +940,7 @@ function VpcScopeFig() {
             : 'カスタムモードでは東京に 10.50.1.0/26、米国に 10.50.9.0/26 を割り当て、オンプレミスの 10.128.0.0/16 と重ならない。東京と米国の VM は VPC 内の道で直接つながる。'
         }
       >
-        <VpcArea x={8} y={8} w={342} h={262} label="VPC（世界で 1 つ）" />
+        <VpcArea x={8} y={8} w={342} h={262} label="VPC（グローバル）" />
         {regions.map((r) => (
           <g key={r.name}>
             <Panel x={r.x} y={42} w={138} h={192} tone="pale" fill="#f7fbf8" />
@@ -1084,7 +1084,7 @@ function CidrSplitFig() {
               <i className="fixed" /> 固定 {prefix} ビット
             </span>
             <span>
-              <i className="free" /> 配れる {32 - prefix} ビット ＝ {size} 個
+              <i className="free" /> 可変 {32 - prefix} ビット ＝ {size} 個
             </span>
           </p>
           <p className="w5-result">
@@ -1154,7 +1154,7 @@ function ExpandFig() {
   return (
     <Fig
       wide
-      title="サブネットを 1 段階広げると、どちら側へ伸びる？"
+      title="サブネットを 1 段階広げると、どの範囲になる？"
       controls={
         <Pick
           label="広げる対象"
@@ -1210,7 +1210,7 @@ export function VpcSubnetCidrViz() {
     <div className="w5">
       <Lead>
         {
-          'Part 0 の検索 VM が置かれていた「社内ネットワーク」が **VPC** です。その中の IP アドレスは、リージョンごとに切った **サブネット** から割り当てられます。VPC 自体はグローバルな入れ物なので、東京と米国を 1 つの VPC に収められます。\nIP 帯を決めるときに避けたいのは、後から接続する相手とのアドレス衝突です。オンプレミスの社内網が `10.128.0.0/16` を使っている前提で見比べます。'
+          'Part 0 の検索 VM が置かれていた「社内ネットワーク」が **VPC** です。その中の IP アドレスは、リージョンごとに切った **サブネット** から割り当てられます。VPC 自体はグローバルリソースなので、東京と米国を 1 つの VPC に収められます。\nIP 帯を決めるときに避けたいのは、後から接続する相手とのアドレス衝突です。オンプレミスの社内網が `10.128.0.0/16` を使っている前提で見比べます。'
         }
       </Lead>
       <VpcScopeFig />
@@ -1247,7 +1247,7 @@ function RouteFig() {
   const branch = (i: number) => (i === 1 ? 'M179 106V376' : `M179 144H${cx(i)}V376`);
   return (
     <Fig
-      title="行き先が 2 つ以上のルートに当てはまると、どの道へ進む？"
+      title="宛先が複数のルートに一致するとき、どの経路が選ばれる？"
       controls={<Pick label="宛先" choices={['192.168.10.25', '192.168.20.25']} state={sel} />}
       note={
         narrow
@@ -1335,7 +1335,7 @@ function RuleList({
 }) {
   return (
     <table className={'w5-rules' + (live ? ' live' : '')}>
-      <caption>{owner} の門（受信ルール）</caption>
+      <caption>{owner} の受信ルール（Ingress FW）</caption>
       <thead>
         <tr>
           <th scope="col">優先度</th>
@@ -1371,7 +1371,7 @@ function FirewallFig() {
   const reverse = s === 2;
   return (
     <Fig
-      title="許可と拒否が両方当てはまるとき、門は開く？"
+      title="許可と拒否が両方一致するとき、通信は通る？"
       controls={
         <Pick
           label="条件"
@@ -1443,7 +1443,7 @@ function FirewallFig() {
               → 8080
             </T>
             <T x={90} y={239} s={14} b tone="bad" a="middle">
-              ✕ 門で破棄
+              ✕ FW で破棄
             </T>
           </>
         )}
@@ -1452,13 +1452,13 @@ function FirewallFig() {
             <Flow d="M164 106V288" w={3.8} />
             <Flow d="M195 297V116" w={3.6} tone="ink" dashed />
             <T x={139} y={166} s={13.5} b a="end" tone="green">
-              行き
+              送信
             </T>
             <T x={139} y={185} s={13} m tone="muted" a="end">
               → 8080
             </T>
             <T x={220} y={166} s={13.5} b>
-              返事
+              応答
             </T>
             <T x={220} y={185} s={13} tone="muted">
               ルールなしで通る
@@ -1477,7 +1477,7 @@ function FirewallFig() {
               → 8080
             </T>
             <T x={90} y={146} s={14} b tone="bad" a="middle">
-              ✕ 門で破棄
+              ✕ FW で破棄
             </T>
           </>
         )}
@@ -1579,7 +1579,7 @@ function IapFig() {
       controls={
         <Pick
           label="欠けているもの"
-          choices={['なし', 'IAM のロール', '門の許可', 'sshd の起動', 'OS Login のロール']}
+          choices={['なし', 'IAM のロール', 'FW の許可', 'sshd の起動', 'OS Login のロール']}
           state={sel}
         />
       }
@@ -1612,7 +1612,7 @@ function IapFig() {
           送信元
         </T>
         <T x={196} y={226} s={13} b a="end" tone={tone(2)}>
-          {mark(2)}2 門の許可（tcp:22）
+          {mark(2)}2 FW の許可（tcp:22）
         </T>
         <Gate cx={268} y={232} state={state(2) === 'ok' ? 'open' : state(2) === 'no' ? 'shut' : 'idle'} />
         <Panel x={22} y={256} w={314} h={152} />
@@ -1666,13 +1666,13 @@ export function RouteFirewallStatefulViz() {
     <div className="w5">
       <Lead>
         {
-          'Part 0 では、経路不足もファイアウォール遮断も同じ `timeout` でした。この単元では、経路を決める **ルート** と、VM の縁（NIC）で通すか決める **VPC ファイアウォール** を順に確認します。2 つは優先の決め方がまったく異なります。\nまずルートです。社内網へ向かうカスタム静的ルートが 3 本あり、同じ宛先に複数一致する場面を見ます。'
+          'Part 0 では、経路不足もファイアウォール遮断も同じ `timeout` でした。この単元では、経路を決める **ルート** と、VM の NIC ごとに通信の可否を決める **VPC ファイアウォール** を順に確認します。2 つは優先の決め方がまったく異なります。\nまずルートです。社内網へ向かうカスタム静的ルートが 3 本あり、同じ宛先に複数一致する場面を見ます。'
         }
       </Lead>
       <RouteFig />
       <Lead>
         {
-          '次は VPC ファイアウォールです。ネットワークの中央に 1 つ立っているのではなく、**各 VM のネットワークインターフェース（NIC）ごと** に働きます。カスタムルールを作らなくても、受信は全拒否・送信は全許可という 2 つの暗黙ルールが最初から入っています（優先度 `65535`）。\nまた、一度許可された接続の応答パケットは逆方向ルールなしで自動的に戻る **ステートフル** な仕組みです。条件を切り替えて、同じ優先度のときの優先順位と応答・新規接続の違いを確かめます。'
+          '次は VPC ファイアウォールです。ネットワークの中央に 1 台だけ置かれるのではなく、**各 VM のネットワークインターフェース（NIC）ごと** に働きます。カスタムルールを作らなくても、受信は全拒否・送信は全許可という 2 つの暗黙ルールが最初から入っています（優先度 `65535`）。\nまた、一度許可された接続の応答パケットは逆方向ルールなしで自動的に戻る **ステートフル** な仕組みです。条件を切り替えて、同じ優先度のときの優先順位と応答・新規接続の違いを確かめます。'
         }
       </Lead>
       <FirewallFig />
@@ -1698,7 +1698,7 @@ function NatFig() {
   const inbound = s === 2;
   return (
     <Fig
-      title="外部 IP のない VM へ、返事はどう戻る？"
+      title="外部 IP のない VM へ、応答はどう戻る？"
       controls={<Pick label="条件" choices={['Cloud NAT なし', 'Cloud NAT あり', 'NAT あり、外から新規']} state={sel} />}
       note={
         none
@@ -1814,22 +1814,22 @@ function NatFig() {
             <Flow d="M173 322V436" w={3.6} />
             <Flow d="M186 446V330" w={3.2} tone="ink" dashed />
             <T x={156} y={362} s={13} tone="muted" a="end">
-              差出人
+              送信元
             </T>
             <T x={156} y={380} s={13} m b a="end">
               34.84.10.20
             </T>
             <T x={206} y={362} s={13} tone="muted">
-              返事の宛先
+              応答の宛先
             </T>
             <T x={206} y={380} s={13} m b>
               34.84.10.20
             </T>
             <T x={156} y={408} s={13} b tone="green" a="end">
-              行き
+              送信
             </T>
             <T x={206} y={408} s={13} b>
-              返事
+              応答
             </T>
           </>
         )}
@@ -1839,7 +1839,7 @@ function NatFig() {
             <Letter x={179} y={398} />
             <Stop x={179} y={330} />
             <T x={206} y={394} s={13} tone="muted">
-              新しい依頼の宛先
+              新規接続の宛先
             </T>
             <T x={206} y={412} s={13} m b>
               34.84.10.20:443
@@ -2013,7 +2013,7 @@ function CleanupFig() {
   return (
     <Fig
       wide
-      title="NAT を片付けても、Cloud Storage を止めない順番は？"
+      title="NAT を削除しても、Cloud Storage を止めない手順は？"
       controls={<Pick label="最初にすること" choices={['PGA を ON', 'NAT を削除']} state={sel} />}
       note={
         good
@@ -2319,7 +2319,7 @@ function OutboundFig() {
           {extOk ? '✓ 届く' : '✕ 届かない'}
         </T>
         <T x={104} y={552} s={13} tone="muted">
-          見える差出人
+          見える送信元
         </T>
         <T x={334} y={552} s={13} m={all && natOn} b={all && natOn} a="end" tone={all && natOn ? 'ink' : 'muted'}>
           {!all ? '固定されない' : natOn ? '34.84.20.30' : '－'}
@@ -2469,7 +2469,7 @@ export function CloudRunAsymmetricVpcViz() {
     <div className="w5">
       <Lead>
         {
-          'Part 0 の 2 本の接続へ戻ります。Cloud Run は VPC の中にある箱ではなく、**VPC の外** にあります。そのため、受信（1 本目）と送信（2 本目）で通る仕組みが異なります。\nまず受信側です。**Ingress** という語は Part 2 のファイアウォールの「受信」にも出てきましたが、ここでは Cloud Run の入口設定を指します。'
+          'Part 0 の 2 本の接続へ戻ります。Cloud Run は VPC の内部ではなく、**VPC の外側** に配置されます。そのため、受信（1 本目）と送信（2 本目）で通る仕組みが異なります。\nまず受信側です。**Ingress** という語は Part 2 のファイアウォールの「受信」にも出てきましたが、ここでは Cloud Run の入口設定を指します。'
         }
       </Lead>
       <InboundFig />
