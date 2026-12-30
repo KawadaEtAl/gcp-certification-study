@@ -1103,7 +1103,7 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     lessons: ['w04-p2', 'w04-p4'],
     aliases: ['stdout', 'stderr', '標準出力', '標準エラー出力', 'リダイレクト'],
     summary:
-      'プログラムが外へ文字を書き出すために OS が最初から用意している 2 本の出口パイプ。ターミナルで `echo "Hello"` を実行すると画面に表示され、`echo "Hello" > hoge.txt` のように `>` を付けるとファイルへ向き先を付け替えられる（リダイレクト）。何も指定しないときの通常の出口が 1 番（`stdout`）、診断用の出口が 2 番（`stderr`）。Cloud Run のコンテナには物理モニターがない代わりに、この 2 本の出口パイプがそのまま Cloud Logging の回収口に直結している。',
+      'プログラムが外へ文字を書き出すために OS が最初から用意している 2 本の出口パイプ。ターミナルで `echo "Hello"` を実行すると画面に表示され、`echo "Hello" > hoge.txt` のように `>` を付けるとファイルへ向き先を付け替えられる（リダイレクト）。何も指定しないときの通常の出口が 1 番（`stdout`）、診断用の出口が 2 番（`stderr`）。Cloud Run のコンテナには画面（モニター）がない代わりに、この 2 本の出口パイプがそのまま Cloud Logging の回収口に直結している。',
     analogy:
       'パソコン上の実験で「画面に出る通常の結果（`stdout`）」と「診断メッセージ（`stderr`）」が、工場のコンテナでは自動的に中央の記録ボックス（Cloud Logging）へ吸い上げられる仕組み。',
     examPoint:
@@ -1152,7 +1152,7 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     analogy:
       '100 人中 95 人がすぐ案内されても、残りの 5 人は長く待たされているかもしれない。',
     examPoint:
-      '遅い 5 件が `p95` に表れないことがあるため、要件に応じて `p99` や「目標時間を超えた件数／割合」も確認する。また `request_id` のような高カーディナリティ値をメトリクスラベルへ入れると時系列数が爆発するため、ラベルは低カーディナリティ項目に絞る。',
+      '遅い 5 件が `p95` に表れないことがあるため、要件に応じて `p99` や「目標時間を超えた件数／割合」も確認する。また `request_id` のような高カーディナリティ値をメトリクスラベルへ入れると時系列数が急増するため、ラベルは低カーディナリティ項目に絞る。',
     relatedIds: ['cloud-monitoring', 'log-based-metrics'],
   },
   {
@@ -1212,9 +1212,9 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     summary:
       'アプリが標準出力（`stdout`）へ平文ではなく 1 行の JSON（`severity`・`event`・`message`・`logging.googleapis.com/trace` 等を含む）で書き出すロギング手法。Cloud Logging が自動解析して `jsonPayload` と重要度 `severity` に格納し、さらにトレース ID で入口リクエストログとアプリログを親子で束ねられる。',
     analogy:
-      'フリーメモ帳に殴り書きする代わりに、日時・重要度・伝票番号・事象の欄が揃った定型伝票で記録することで、あとから 1 秒で絞り込める状態にする工夫。',
+      '自由記述のメモ帳へそのまま書き並べる代わりに、日時・重要度・伝票番号・事象の欄が揃った定型伝票で記録することで、あとから 1 秒で絞り込める状態にする工夫。',
     examPoint:
-      'トークン・秘密値・生の個人情報（PII）はログへ書かず、JSON に `event` などの安定した項目を残す。1 行に収まっていても JSON 構文が壊れていると項目指定での検索やメトリクス集計が効かない。',
+      'トークン・秘密値・生の個人情報（PII）はログへ書かず、JSON に `event` などの安定した項目を残す。1 行に収まっていても JSON 構文が壊れていると項目を指定した検索やメトリクス集計が機能しない。',
     relatedIds: ['request-vs-container-log', 'log-based-metrics', 'release-triage-verification'],
   },
   {
@@ -1240,11 +1240,11 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     lessons: ['w04-p0', 'w04-p2'],
     aliases: ['監査ログ', 'Admin Activity', 'Data Access', 'System Event', 'Policy Denied', '_Required', '_Default'],
     summary:
-      '「誰が・いつ・どこで・何をしたか」を記録する監査ログ 4 種。① Admin Activity（設定変更）と ② System Event（Google 側自動操作）は常に有効・無効化不可・無料で `_Required` バケットに 400 日保持。③ Policy Denied（セキュリティポリシー拒否）も既定有効で `_Default` バケットへ入る。④ Data Access（データ読み書き）は BigQuery など一部を除き既定無効で必要なサービスのみ有効化し、`_Default` バケット（既定 30 日・1〜3650 日変更可）へ入る。',
+      '「誰が・いつ・どこで・何をしたか」を記録する監査ログ 4 種。① Admin Activity（設定変更）と ② System Event（Google 側自動操作）は常に有効・無効化不可・無料で `_Required` バケットに 400 日保持。③ Policy Denied（セキュリティポリシー拒否）も既定で有効で `_Default` バケットへ入る。④ Data Access（データ読み書き）は BigQuery など一部を除き既定で無効のため必要なサービスのみ有効化し、`_Default` バケット（既定 30 日・1〜3650 日変更可）へ入る。',
     analogy:
       '金庫の鍵設定変更（Admin Activity）は常時 400 日無料で自動録画。書類の閲覧履歴（Data Access）は量が多いので必要な部屋だけスイッチを入れて録画する運用。',
     examPoint:
-      '「Data Access は BigQuery など一部を除き既定無効」「`_Required` は 400 日固定・除外不可」「400 日超の保管や改ざん防止は GCS シンク＋保持ポリシーロック」の 3 点が超頻出。',
+      '「Data Access は BigQuery など一部を除き既定で無効」「`_Required` は 400 日固定・除外不可」「400 日超の保管や改ざん防止は GCS シンク＋保持ポリシーロック」の 3 点が特に重要。',
     relatedIds: ['log-router-sink', 'structured-logging', 'least-privilege'],
   },
   {
@@ -1255,7 +1255,7 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     lessons: ['w04-p2'],
     aliases: ['Log Router', 'ログシンク', 'シンク', '除外フィルタ', '集約シンク', 'writerIdentity'],
     summary:
-      'プロジェクトや組織・フォルダを通過するすべてのログを条件に応じて振り分けるルーター。長期安価・WORM 保管は Cloud Storage シンク、SQL 横断分析は BigQuery シンク、外部 SIEM 連携は Pub/Sub シンクへ流す。不要なログの課金を抑える除外フィルタ（Exclusion）は対象バケット（`_Default` 等）取り込み前に効く（`_Required` は除外不可）。',
+      'プロジェクトや組織・フォルダを通過するすべてのログを条件に応じて振り分けるルーター。長期安価・WORM 保管は Cloud Storage シンク、SQL 横断分析は BigQuery シンク、外部 SIEM 連携は Pub/Sub シンクへ流す。不要なログの課金を抑える除外フィルタ（Exclusion）は対象バケット（`_Default` など）へ取り込まれる前に適用される（`_Required` は除外不可）。',
     analogy:
       '郵便仕分け機（Log Router）。大切な契約書は長期倉庫（GCS）へ、集計用伝票は分析室（BigQuery）へ、不要なチラシは保管棚へ入れる前に除外する。',
     examPoint:
@@ -1289,7 +1289,7 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     analogy:
       '伝票の束（ログ）から「返品理由コード別の件数」だけを自動カウントする集計カウンター。伝票番号（`request_id`）ごとに別カウンターを作るとカウンター棚が溢れてしまう。',
     examPoint:
-      'メトリクスラベルに `request_id` や `user_id` のような無数に増える値（高カーディナリティ）を入れると時系列数が爆発して上限到達・課金急増を招く。ラベルは数〜数十種類の値に絞る。',
+      'メトリクスラベルに `request_id` や `user_id` のような無数に増える値（高カーディナリティ）を入れると時系列数が急増して上限到達や課金増を招く。ラベルは数〜数十種類の値に絞る。',
     relatedIds: ['cloud-monitoring', 'structured-logging', 'alert-uptime-slo'],
   },
   {
