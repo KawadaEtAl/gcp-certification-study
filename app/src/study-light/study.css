@@ -155,11 +155,14 @@
 :where(.study-light) .units a {
   padding: 13px 13px;
   color: #4d544f;
+  word-break: auto-phrase;
+  overflow-wrap: break-word;
 }
 :where(.study-light) .units a[aria-current] {
   color: var(--ink);
 }
-:where(.study-light) .layout:has(.study-plots) :is(.units a, .diagram-story summary span) {
+:where(.study-light) .diagram-story summary span {
+  word-break: auto-phrase;
   text-wrap: balance;
 }
 :where(.study-light) .num,
@@ -727,7 +730,9 @@
   margin: 12px 0;
   color: #38413b;
   white-space: pre-line;
-  overflow-wrap: anywhere;
+  word-break: auto-phrase;
+  text-wrap: pretty;
+  overflow-wrap: break-word;
 }
 :where(.study-light) .reading section {
   margin-top: 38px;

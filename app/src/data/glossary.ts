@@ -80,7 +80,8 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     aliases: ['SA', 'サービスID', 'ロボットアカウント'],
     summary:
       '人間ではなく、アプリや CI などのプログラムが Google Cloud を操作するときに使う専用アカウント。',
-    analogy: '社員証の「システム・ボット版」。パスワードではなく短命トークン等で認証する。',
+    analogy:
+      '人間の代わりに働く「ロボット専用の社員証」。受付で顔確認やパスワード入力をする代わりに、時間限定の入館バーコードを自動でかざして部屋に入る。',
     examPoint:
       'デフォルト SA は権限が広すぎるため、本番・演習とも用途別の専用 SA を作って必要最小限のロールだけを付ける。',
     relatedIds: ['runtime-sa', 'sa-json-key', 'act-as', 'impersonation'],
@@ -108,7 +109,8 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     aliases: ['200', '401', '403', '404', '502', '504', 'Permission Denied', '認可エラー'],
     summary:
       'HTTP 通信の結果を伝える 3 桁の応答番号。`200` は成功、`202` は受付済み（完了は非同期）、`204` は成功（本文なし）。`400` は不正な要求、`401` は認証が必要、`403` はアクセス拒否、`404` は対象なし、`409` は状態競合、`412` は前提条件の不一致、`429` は要求過多、`500` はサーバー内部エラー、`502` は Bad Gateway（下流サーバーからの不正応答・接続失敗）、`503` は一時的な利用不能、`504` は Gateway Timeout（下流サーバーの応答タイムアウト）を示す。',
-    analogy: '同じ拒否（`403`）でも、ビルの受付が入館を断った場合と、入館後に書庫の管理者が閲覧を断った場合では原因が違う。',
+    analogy:
+      'お店やビルでの返事の番号。`200`＝「どうぞ成功です」、`401`＝「まず身分証を見せてください」、`403`＝「入館・閲覧はお断りします」（ビルの受付で断られたのか、中の書庫で断られたのかは別）、`404`＝「その部屋はありません」、`500` 番台＝「こちらの設備トラブルです」。',
     examPoint:
       '`403` という番号だけでは認証の成否も拒否した場所も特定できない（なお Cloud Run の入口 IAM は未認証アクセスにも `403` を返す）。呼び出し元・宛先 URL・拒否を返したサービスのログを突き合わせて切り分ける。',
     relatedIds: ['run-invoker', 'runtime-sa', 'control-data-plane'],
@@ -236,7 +238,8 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     aliases: ['serviceAccountUser', 'アクトアズ', '権限昇格'],
     summary:
       '「このサービスアカウントをアプリに割り当てて使ってよい」という許可。代表ロールは `roles/iam.serviceAccountUser`。',
-    analogy: '「このロボットを動かしてよい」という委任許可。',
+    analogy:
+      '「社長室の鍵を持ったロボットに、代わりに仕事をお願いしてよい」という操作許可。開発者自身が社長室に入れなくても、そのロボットを勝手に操れたら裏口になってしまうため、ロボットごとに操作できる人を絞る。',
     examPoint:
       'デプロイ権限だけで強い SA を勝手に割り当てられる「権限昇格」を防ぐための仕組み。拒否されたら割り当て先 SA 側の IAM を見る。',
     relatedIds: ['service-account', 'runtime-sa', 'control-data-plane'],
@@ -376,7 +379,8 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     aliases: ['IDトークン', 'アクセストークン', 'aud', 'JWT', 'OAuth', 'OIDC ID トークン'],
     summary:
       'OIDC ID トークンは「誰が・どの宛先（`aud`）を呼んだか」を示す宛先付き身分証（自作の非公開 Cloud Run サービス `*.run.app` 向け）。OAuth アクセストークンは Google Cloud の公式 API（`*.googleapis.com`：GCS / Firestore / Cloud Run ジョブ `:run` API 等）を操作するための入館証。',
-    analogy: 'ID トークン＝宛名（`aud`）が書かれた身分証、OAuth アクセストークン＝Google Cloud API 共通窓口の入館証。',
+    analogy:
+      'ID トークン＝「〇〇様（宛先）へ面会に来た△△です」と宛名まで書いてある名刺、OAuth アクセストークン＝Google の倉庫や金庫などの設備を使うための施設利用チケット。',
     examPoint:
       '宛先が `*.run.app`（自作サービス）なら OIDC ID トークン、`*.googleapis.com`（Google API）なら OAuth アクセストークンと宛先ドメインで一発判定する。',
     relatedIds: ['run-invoker', 'api', 'short-lived-token', 'adc', 'service-agent-vs-user-sa'],
@@ -834,7 +838,8 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     aliases: ['ネットワーク', 'サブネット', 'ファイアウォール'],
     summary:
       'Google Cloud 上に作る自分専用の仮想ネットワーク空間。グローバルな論理ネットワークであり、その中にリージョナルなサブネットや、グローバルなルート・ファイアウォールを配置して通信経路と許可を制御する。',
-    analogy: '世界中に拠点（リージョン）を持つ自社専用の構内ネットワーク。',
+    analogy:
+      '他社からは見えない「自社専用の敷地と構内道路」。東京支社やアメリカ支社など世界中の拠点を、外の公道に出ずに専用通路でつなぐイメージ。',
     examPoint:
       'VPC 自体はグローバルリソース。同一 VPC 内の別リージョンサブネット同士は自動サブネットルートでプライベート IP のまま到達できる（宛先 FW の許可は別途必要）。本番では IP 衝突を避けるためカスタムモードが推奨される。',
     relatedIds: ['vpc-subnet-cidr', 'vpc-routes', 'vpc-firewall', 'gke-gce'],
@@ -863,7 +868,7 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     summary:
       'Cloud Storage バケットで有効にしておくと、世代を指定せずに現行版を上書き・削除した際、それまでの現行版が「非現行バージョン（noncurrent）」として保存され続ける仕組み（既定は OFF）。中身が書き込まれるたびに 64 ビット整数の世代番号（generation、英語で「世代・生成」）が新しく振られ、`#<generation>` 指定で過去版をそのまま読み出せる。一方、メタデータだけを更新すると `metageneration`（1 始まり）が増え、`generation` は変わらない。',
     analogy:
-      '同じファイル名で上書き保存しても、裏側の書庫に世代番号付きの写しが残り、保管されている前の版を番号指定で取り出せる仕組み。',
+      '同じ棚に新しい企画書を重ねて置いても、古い企画書を捨てずに通し番号のスタンプを押して奥の書庫へ自動でしまっておく仕組み。後から番号を言えば昔の原稿をそのまま取り出せる。',
     examPoint:
       '非現行バージョンも通常オブジェクトと同じ保管料金が課金され続けるため、必ずライフサイクル管理（残す世代数や保管日数の上限）とセットで設定する。',
     relatedIds: ['soft-delete-vs-versioning', 'object-lifecycle', 'snapshot-pointer-swap', 'cloud-storage'],
@@ -878,7 +883,7 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     summary:
       'Soft Delete は誤削除や上書きで消えたオブジェクトを一定期間（既定 7 日、設定範囲 7〜90 日、0 で無効化可）だけ退避し、緊急時に復元できる安全網。新規バケットでは既定で有効だが、通常アプリから過去版を読み分ける履歴機能ではない。一方、オブジェクトバージョニングは過去世代を非現行版として保持し、`#<generation>` で直接読み取りや比較ができる履歴管理機能。',
     analogy:
-      'Soft Delete は「7 日間だけゴミ箱に残る誤削除対策」、オブジェクトバージョニングは「保管中の改訂版を世代番号付きで書棚に並べて参照できる版管理」。',
+      'Soft Delete は「うっかり捨てた紙を 7 日間だけ拾い直せるゴミ箱」、バージョニングは「過去の改訂原稿をすべて通し番号付きでファイルしておき、いつでも見比べられる資料棚」。',
     examPoint:
       '「Soft Delete が既定で有効だからバージョニングは不要」は典型的な誤解。誤操作からの緊急復旧は Soft Delete、複数世代の保持や過去版の直接参照は Object Versioning と役割を切り分ける。',
     relatedIds: ['object-versioning', 'object-lifecycle', 'cloud-storage'],
@@ -1105,7 +1110,7 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     summary:
       'プログラムが外へ文字を書き出すために OS が最初から用意している 2 本の出口パイプ。ターミナルで `echo "Hello"` を実行すると画面に表示され、`echo "Hello" > hoge.txt` のように `>` を付けるとファイルへ向き先を付け替えられる（リダイレクト）。何も指定しないときの通常の出口が 1 番（`stdout`）、診断用の出口が 2 番（`stderr`）。Cloud Run のコンテナには画面（モニター）がない代わりに、この 2 本の出口パイプがそのまま Cloud Logging の回収口に直結している。',
     analogy:
-      'パソコン上の実験で「画面に出る通常の結果（`stdout`）」と「診断メッセージ（`stderr`）」が、工場のコンテナでは自動的に中央の記録ボックス（Cloud Logging）へ吸い上げられる仕組み。',
+      '作業台から伸びる 2 本のメモ送信用シュート（通常メモ用とエラー報告用）。パソコンでは目の前の画面に出るが、クラウドの工場ではどちらもそのまま中央の日報ボックスへ自動で吸い込まれる。',
     examPoint:
       'Cloud Run でアプリが `print()` などで 1 行 JSON を `stdout` へ書くだけで低レイテンシに構造化ログが残るのは、基盤がこの出口パイプを非同期に自動回収しているため。',
     relatedIds: ['request-vs-container-log', 'structured-logging', 'exit-code'],
@@ -1150,7 +1155,7 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     summary:
       'パーセンタイルは全リクエストを応答が速い順に並べ、「全体の何 % までがその時間以下に収まっているか」を見る指標（本教材では件数 × `0.95` を切り上げた順位を `p95` とし、100 件なら 95 番目。実運用では分布データから推定することもある）。カーディナリティはメトリクスラベルが取り得る値の種類の多さで、ラベルの組み合わせが増えるほど時系列（折れ線）の本数も増える。',
     analogy:
-      '100 人中 95 人がすぐ案内されても、残りの 5 人は長く待たされているかもしれない。',
+      'パーセンタイル＝「100 人の待ち時間を短い順に並べて 95 番目の人を見る」こと（平均では隠れる、すごく待たされた人を見逃さない）。カーディナリティ＝「集計ノートのページ数」（「男女別」なら 2 ページで済むが、「来店客 1 人ごとの伝票番号別」にするとページが無限に増えてパンクする）。',
     examPoint:
       '遅い 5 件が `p95` に表れないことがあるため、要件に応じて `p99` や「目標時間を超えた件数／割合」も確認する。また `request_id` のような高カーディナリティ値をメトリクスラベルへ入れると時系列数が急増するため、ラベルは低カーディナリティ項目に絞る。',
     relatedIds: ['cloud-monitoring', 'log-based-metrics'],
@@ -1333,7 +1338,7 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     summary:
       'アプリが `https://...` へアクセスするときは、① DNS で名前を IP アドレスへ変換し、② クライアント側の一時ポート（例：`51234`）からサーバー側の待ち受けポート（例：`443` や `8080`）へ TCP 接続を張り、③ その上で TLS と HTTP をやり取りする。途中で失敗すると層ごとに症状が変わる。',
     analogy:
-      '① 電話帳で番号を調べる（DNS）→ ② 相手ビルの指定内線へ回線を繋ぐ（TCP・ポート）→ ③ 用件を話す（HTTP）。応答がなく呼び出し続けるのがタイムアウト、相手側から直ちに接続を断られる（TCP 接続は成立していない）のが接続拒否、受付が出た上で入室を断られるのが HTTP 403。',
+      '① 電話帳で番号を調べる（DNS）→ ② 相手の指定内線へ電話を掛ける（TCP・ポート）→ ③ 用件を話す（HTTP）。呼び出し音が鳴りっぱなしで誰も出ないのがタイムアウト、内線が未使用で即「プープー」と切られるのが接続拒否、相手が出た上で「権限がありません」と断られるのが HTTP 403。',
     examPoint:
       'ファイアウォール破棄（タイムアウト）、サーバーのポート未待ち受け（Connection refused）、入口やアプリ到達後の拒否（HTTP 403/404）は観測症状が異なる。症状から止まった層を切り分ける。',
     relatedIds: ['http-status', 'vpc-firewall', 'cloud-nat'],
@@ -1393,7 +1398,7 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     summary:
       'VPC レベルで定義し、各 VM のネットワークインターフェース（NIC）で分散評価されるステートフルなパケット制御。すべての VPC に優先度 `65535` の暗黙ルール（Ingress 全拒否・Egress 全許可、削除不可）があり、優先度番号が小さいルール（`0〜65534`）が先に適用される。同じ優先度では DENY が ALLOW より優先される。',
     analogy:
-      'ネットワークの中央に 1 台だけある装置ではなく、各 VM の NIC ごとに配置されたパケット検査機能。許可した接続に対する応答は自動で通すが、相手からの新規接続は別の審査になる。',
+      'ビルの中央に 1 枚だけある壁ではなく、各部屋のドアごとに立つ入退室の門番。こちらから呼び入れた相手の返事や帰り道は顔パスで通すが、相手から新しく訪ねてくる場合は別件として門番がもう一度チェックする。',
     examPoint:
       '送信元タグ／ターゲットタグ／送信元 SA／ターゲット SA の 4 つを区別する（送信元タグ・送信元 SA は同一 VPC 内の Ingress のみ対応、タグと SA は同一ルール併用不可）。FW の SA 指定は VM に紐づく身元での識別であり、HTTP の Bearer トークン検証ではない。またカスタム VPC には `default-allow-internal` は自動作成されない。',
     relatedIds: ['dns-tcp-http-layer', 'iap-tcp-forwarding', 'direct-vpc-egress'],
@@ -1408,7 +1413,7 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     summary:
       'VM に外部 IP や踏み台サーバーを付けずに、Google の Identity-Aware Proxy を経由して SSH（`tcp:22`）などの TCP 接続を安全にトンネルする仕組み。',
     analogy:
-      'パブリック IP を公開せず、IAM による本人確認を通過した運用者だけを Google 管理の安全な経路（IAP）経由で VM へ通す運用。',
+      '表通りの玄関（外部 IP）を完全に塞いだまま、Google の警備員が本人確認した人だけを通す専用の地下通路から管理室へ入る運用。',
     examPoint:
       '成功には ① 利用者が IAP トンネルを開く IAM（`roles/iap.tunnelResourceAccessor`）、② 送信元 `35.235.240.0/20` → `tcp:22` の Ingress FW、③ VM 側の `sshd` 待ち受け（`tcp:22`）、④ OS ログイン認証（OS Login 権限＋VM に SA が紐づく場合は操作者へ `actAs`、または SSH 鍵）、の 4 条件がすべて必要。',
     relatedIds: ['vpc-firewall', 'iam', 'dns-tcp-http-layer'],
@@ -1423,7 +1428,7 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     summary:
       '外部 IP のない VM が、Google 内部ネットワークのまま Google API（Cloud Storage・BigQuery・Artifact Registry・`internal` 設定の Cloud Run 等）へ到達できるようにするサブネット単位の機能設定。独立したゲートウェイ装置ではない。',
     analogy:
-      '外部 IP や NAT を持たないプライベート VM から、Google API だけには Google 内部ネットワーク経由で直接アクセスできるようにするサブネット単位の設定。',
+      '外線（インターネット）に繋がらない内線だけの電話機からでも、Google の社内専用窓口（Storage や BigQuery 等）だけには直接つながるようにするフロア単位の切り替えスイッチ。',
     examPoint:
       '通常 `0.0.0.0/0 → default-internet-gateway` 等のルートを使うが、通信は Google 網内に留まる。さらにサブネット範囲に Public Cloud NAT を設定すると PGA は自動で有効化され、Google API 向け通信は NAT 変換されず PGA 経路を通る（もともと PGA OFF だったサブネットから NAT を削除する際は、事前にサブネットの PGA を明示的に ON にして確認する）。',
     relatedIds: ['cloud-nat', 'vpc-routes', 'cloud-run-ingress'],
@@ -1468,7 +1473,7 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     summary:
       'Cloud Run のコンテナから VPC 内のプライベートリソース（VM や内部 DB など）へ直接送信するための仕組み。VPC サブネット（最低 `/26`）から一時プライベート IP を借りて通信する。`private-ranges-only`（既定）ではプライベート宛先のみ VPC へ流し、`all-traffic` では一般公開 IP 宛ても含め全送信を VPC へ流す。',
     analogy:
-      '外部からのリクエストを受ける正面入口（Google Frontend）とは別に、Cloud Run から VPC サブネットへ直接接続するための送信専用経路。',
+      'お客さんを迎える正面受付とは別に、店の裏口から自社敷地（VPC）へ直接つながるスタッフ専用の通用口。社内の倉庫や検索部屋へ荷物を出しに行くときだけここから出て、敷地内用の仮の社員番号（一時 IP）を借りて歩く。',
     examPoint:
       '宛先 VM の Ingress FW で Cloud Run を許可するとき、送信元に指定できるのはサブネット CIDR のみ（Cloud Run のタグや SA は非対応）。また `all-traffic` で一般外部へ出るには、別途プロキシなどを置かない一般的な VPC 構成では Public Cloud NAT が必要。Egress 設定変更は同一イメージのまま新リビジョンを作り、削除後のサブネット削除は 1〜2 時間待つ場合がある。',
     relatedIds: ['cloud-run-ingress', 'cloud-nat', 'vpc-subnet-cidr', 'revision'],

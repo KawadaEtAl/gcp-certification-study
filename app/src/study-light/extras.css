@@ -2,7 +2,9 @@
 
 :where(.study-light) .reading p,
 :where(.study-light) .reading li {
+  word-break: auto-phrase;
   text-wrap: pretty;
+  overflow-wrap: break-word;
 }
 :where(.study-light) .diagram-tools .options {
   flex-wrap: wrap;
@@ -42,6 +44,9 @@
   margin: 0;
   font-size: 15px;
   line-height: 1.75;
+  word-break: auto-phrase;
+  text-wrap: pretty;
+  overflow-wrap: break-word;
 }
 :where(.study-light) .callout-box {
   background: var(--figure-bg);

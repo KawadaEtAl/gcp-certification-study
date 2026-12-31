@@ -32,6 +32,9 @@
 .w5-lead {
   max-width: var(--text-measure);
   line-height: 1.85;
+  word-break: auto-phrase;
+  text-wrap: pretty;
+  overflow-wrap: break-word;
 }
 .w5-lead p + p {
   margin-top: 12px;
@@ -63,7 +66,9 @@
 }
 .w5-fig figcaption {
   line-height: 1.85;
+  word-break: auto-phrase;
   text-wrap: pretty;
+  overflow-wrap: break-word;
   max-width: var(--text-measure);
 }
 .w5-canvas {
@@ -115,6 +120,9 @@
 .w5 > .w5-predict {
   margin-top: 24px;
   max-width: var(--text-measure);
+  word-break: auto-phrase;
+  text-wrap: pretty;
+  overflow-wrap: break-word;
 }
 .w5-predict > p > b {
   display: block;
